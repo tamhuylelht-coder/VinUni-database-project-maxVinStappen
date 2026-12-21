@@ -18,7 +18,7 @@ Racing leagues depend on rules that depend on each other: a post-race penalty ch
 
 - **Problem 1 - Race results change after penalties are recorded.** Drivers' finishing times and positions can be affected by post-race penalties and disqualification by stewards ([Formula 1](https://www.formula1.com/en/latest/article/the-beginners-guide-to-f1-penalties.5lne3FfE8IXpGOagsmfq90)). Positions must always reflect the latest decisions, and final results must stop changing.
 
-  **Solution:** raw race times and penalties are stored in tables, and the view `v_race_classification` uses window functions to calculate provisional positions and points, so every new penalty is reflected immediately. When stewards finalize a race, the stored procedure `sp_finalize_race` writes the final positions and points into `race_result` in one transaction and sets `race.status = 'finalized'`. Triggers then reject any change to that race's results and penalties.
+  **Solution:** raw race times and penalties are stored in tables, and the view `v_race_classification` uses window functions to calculate provisional positions and points, so every new penalty is reflected immediately. When stewards finalize a race, the stored procedure `sp_finalize_race` writes the final positions into `race_result` in one transaction and sets `race.status = 'finalized'`. Triggers then reject any change to that race's results and penalties.
 
   **Assumption:** after finalization nothing can be changed. In real life, appeals can change results even after they are finalized. We do not model appeals.
 
@@ -55,7 +55,7 @@ Racing leagues depend on rules that depend on each other: a post-race penalty ch
 | FR3 | Admin schedules races for a season. Two races on the same date, the same track twice, or a duplicate round number in one season are rejected with a readable message. | `UNIQUE` constraints, validation procedure |
 | FR4 | Admin records driver contracts. Overlapping contracts for one driver, and more than two race drivers for one team at the same time, are rejected. Open-ended contracts are allowed. | Triggers, `CHECK` constraints |
 | FR5 | Stewards record penalties (time penalty, penalty points, disqualification). A driver reaching 12 active penalty points within 12 months is banned from the next race, and their points are cleared once the ban is served. Banned drivers cannot be entered in the banned race. | Stored procedure, transaction, triggers, view |
-| FR6 | Stewards finalize a race. Final positions and points are saved, the race's bans are marked as served, and the race's results and penalties are locked against further changes. | Stored procedure, transaction, lock triggers |
+| FR6 | Stewards finalize a race. Final positions are saved (points are derived from them and the points scheme), the race's bans are marked as served, and the race's results and penalties are locked against further changes. | Stored procedure, transaction, lock triggers |
 | FR7 | Season cost cap: teams exceeding the cap are flagged (minor / material) and a constructors' points deduction is applied in the standings. | Views, `GROUP BY`, `CASE` |
 | FR8 | Reports: daily, monthly and annual team expenses; driver and constructor standings; fastest laps per race; average pit-stop time per team; teammate comparison. | `GROUP BY`, window functions, views |
 | FR9 | User authentication with role-based access control. Every change to results, penalties, contracts, expenses and users is written to an immutable audit log together with the application user. | Roles and `GRANT`, audit triggers, session variable |
@@ -64,7 +64,7 @@ Racing leagues depend on rules that depend on each other: a post-race penalty ch
 ### Non-functional requirements
 
 - **Access and security:** separate MySQL accounts per role with `GRANT` on views and procedures; passwords are **hashed with bcrypt in Python** (hashing is one-way and is not encryption), so plaintext passwords never reach MySQL or its query logs; prepared statements everywhere to prevent SQL injection; secrets in a `.env` file that is never committed.
-- **Data integrity:** schema normalized to 3NF, with deliberate exceptions documented (`race_result.final_pos` and `points` are stored as a locked snapshot); primary and foreign keys on every table (`ON DELETE RESTRICT`); `NOT NULL`, `CHECK` and `UNIQUE` constraints; transactions for multi-step updates.
+- **Data integrity:** schema normalized to 3NF, with deliberate exceptions documented (`race_result.final_pos` is stored as a locked snapshot; `audit_log` stores JSON snapshots of changed rows, which is acceptable for an append-only log that is never queried by those values); primary and foreign keys on every table (`ON DELETE RESTRICT`); `NOT NULL`, `CHECK` and `UNIQUE` constraints; transactions for multi-step updates.
 - **Performance:** composite indexes on the measured slow queries; `EXPLAIN` / `EXPLAIN ANALYZE` plans and timings recorded before and after optimization on generated data of at least several hundred thousand `lap` rows. Partitioning is evaluated on a copy of the `lap` table, because MySQL cannot partition InnoDB tables that have foreign keys; the trade-off is documented.
 - **Auditability:** fixed and immutable audit log of changes to sensitive tables; the log cannot be updated or deleted by any application account.
 - **Usability:** responsive web interface with filtering, sorting and clear error messages (database rule messages are shown to the user).
@@ -99,10 +99,10 @@ Preliminary outline (14 entities); to be finalized in the design document (ERD, 
 | Team | team_id, name, base_country, founded_year | N-M Driver via Contract; 1-N Expense |
 | Driver | driver_id, name, nationality, date_of_birth, license_no | N-M Team via Contract; N-M Race via Race Result |
 | Contract | contract_id, driver_id, team_id, role (race / reserve), salary, start_date, end_date | Associative entity Driver-Team |
-| Race Result | race_id, driver_id, team_id, quali_time_ms, quali_pos, grid_pos, laps_completed, total_time_ms, status (finished / dnf / dns), final_pos, points | Associative entity Driver-Race; final columns filled by `sp_finalize_race` |
+| Race Result | race_id, driver_id, team_id, quali_time_ms, quali_pos, grid_pos, laps_completed, total_time_ms, status (finished / dnf / dns), final_pos | Associative entity Driver-Race; `final_pos` filled by `sp_finalize_race`; points derived from `final_pos` and Points Scheme |
 | Lap | race_id, driver_id, lap_no, lap_time_ms, pit_duration_ms | N-1 Race, Driver (weak entity) |
 | Penalty | penalty_id, race_id, driver_id, issued_by, description, time_penalty_s, penalty_points, is_dsq, issued_at | N-1 Race, Driver, App User |
-| Driver Ban | ban_id, driver_id, penalty_id, banned_race_id, status (scheduled / served), served_on | N-1 Driver, Penalty, Race |
+| Driver Ban | ban_id, penalty_id (unique), banned_race_id, status (scheduled / served), served_on | N-1 Penalty, Race (driver reached through Penalty) |
 | Expense | expense_id, team_id, season_id, category, amount, expense_date, description | N-1 Team, Season |
 | App User | user_id, username, password_hash, role, team_id, created_at | Optional N-1 Team |
 | Audit Log | log_id, app_user_id, db_account, table_name, action, row_pk, old_values, new_values, changed_at | Optional N-1 App User; written by triggers |
