@@ -107,6 +107,8 @@ Preliminary outline (14 entities); to be finalized in the design document (ERD, 
 | App User | user_id, username, password_hash, role, team_id, created_at | Optional N-1 Team |
 | Audit Log | log_id, app_user_id, db_account, table_name, action, row_pk, old_values, new_values, changed_at | Optional N-1 App User; written by triggers |
 
+![ER diagram of the RLMS database](figures/ER%20Final%20Project%20Database.svg)
+
 **Main views and procedures:** `v_race_classification`, `v_driver_standings`, `v_constructor_standings`, `v_cost_cap_status`, `v_driver_active_points`, `sp_record_penalty`, `sp_finalize_race`.
 
 ---
