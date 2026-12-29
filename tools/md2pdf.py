@@ -43,7 +43,7 @@ TABLES = {
     ("Procedure", "Purpose", "Requirement"): ("l X l", ""),
     ("Trigger Group", "Tables", "Purpose"): ("3.6cm 3.6cm X", ""),
     ("Index", "Columns", "Supported Query"): ("l 7.6cm X", ""),
-    ("Team Member", "Role", "Responsibilities"): ("l 3.6cm X", ""),
+    ("Team Member", "Role", "Responsibilities"): ("3.9cm 3.5cm 7.5cm", "boxed"),
 }
 # Appendix listings that start the right-hand column, and that start a new pair of columns.
 RIGHT_COLUMN = {"team", "race_result", "audit_log", "driver_ban", "lap_part",
@@ -165,7 +165,7 @@ p, li { word-spacing: -.5pt; }
            white-space: pre-wrap; }
 
 .refs { list-style: none; padding-left: 0; counter-reset: ref; }
-.refs li { counter-increment: ref; position: relative; padding-left: 19pt; margin-top: 8pt; }
+.refs li { text-align: left; counter-increment: ref; position: relative; padding-left: 19pt; margin-top: 8pt; }
 .refs li::before { content: "[" counter(ref) "]"; position: absolute; left: 0; }
 """)
 

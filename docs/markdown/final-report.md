@@ -275,7 +275,7 @@ Table 2.3 summarizes the SQL constructs that turn the ERD into a MySQL schema. T
 | Triggers\* | `CREATE TRIGGER` | Contract rules, banned drivers, locks on finalized races and audit logging |
 | Roles and grants\* | `CREATE ROLE`, `CREATE USER`, `GRANT` | One account per role, with access to views and procedures only |
 
-The complete scripts are kept in the project repository, in the folder `docs/design-document/sql`. The scripts were run in order on an empty MySQL 8.4 server without errors, and all resulting columns match the ERD.
+The complete scripts are kept in the project repository, in the folder `db`. The scripts were run in order on an empty MySQL 8.4 server without errors, and all resulting columns match the ERD.
 
 The constructs marked with an asterisk belong to the implementation milestone. They are listed here because the table design already prepares for them. For example, `race.status` allows a trigger to recognize a finalized race, and `audit_log` is ready to receive rows from audit triggers.
 
@@ -475,7 +475,7 @@ The column order follows the structure of the queries. Columns used to select ro
 
 ### 4.5 Load Testing
 
-*[To be completed by Nhan: size of the generated dataset, loading method and load time.]*
+*[To be completed by Khanh: size of the generated dataset, loading method and load time.]*
 
 ### 4.6 Summary
 
@@ -487,13 +487,13 @@ RLMS stores contracts, expenses and penalty decisions that must not be visible t
 
 ### 5.1 Authentication
 
-*[To be completed by Nhan: login process and session handling.]*
+*[To be completed by Khanh: login process and session handling.]*
 
 ### 5.2 Password Protection
 
 Passwords are hashed with the bcrypt algorithm [5] in Python before they are sent to MySQL. Hashing works in one direction only, so the original password cannot be read from the database. The `password_hash` column stores the result.
 
-*[To be completed by Nhan: implementation and test of password checking.]*
+*[To be completed by Khanh: implementation and test of password checking.]*
 
 ### 5.3 Role-Based Access Control
 
@@ -513,7 +513,7 @@ Different users need different parts of the data. RLMS therefore defines four ro
 
 ### 5.4 Database-Level Security
 
-*[To be completed by Nhan: MySQL accounts, roles, grants and permission tests.]*
+*[To be completed by Khanh: MySQL accounts, roles, grants and permission tests.]*
 
 ### 5.5 Auditing and Accountability
 
@@ -523,25 +523,25 @@ The `audit_log` table stores who changed a row, when it was changed, and its old
 
 ### 5.6 Environment and Configuration Security
 
-*[To be completed by Nhan: handling of passwords and keys in the environment file.]*
+*[To be completed by Khanh: handling of passwords and keys in the environment file.]*
 
 ### 5.7 Summary
 
-*[To be completed by Nhan: summary of the security controls.]*
+*[To be completed by Khanh: summary of the security controls.]*
 
 ## 6 End-to-End System Workflow
 
 ### 6.1 Overview
 
-*[To be completed by Duc: architecture figure and overview of the workflow.]*
+*[To be completed by Tam: architecture figure and overview of the workflow.]*
 
 ### 6.2 User Access and Authentication
 
-*[To be completed by Duc: path from the login page to the role of the user.]*
+*[To be completed by Tam: path from the login page to the role of the user.]*
 
 ### 6.3 Role-Based Dashboard Routing
 
-*[To be completed by Duc: pages of each role with screenshots.]*
+*[To be completed by Tam: pages of each role with screenshots.]*
 
 ### 6.4 Race Data Entry
 
@@ -553,38 +553,38 @@ The `audit_log` table stores who changed a row, when it was changed, and its old
 
 ### 6.6 Finance and Cost Cap
 
-*[To be completed by Duc: team expenses and their effect on the constructor standings.]*
+*[To be completed by Tam: team expenses and their effect on the constructor standings.]*
 
 ### 6.7 Summary
 
-*[To be completed by Duc: summary of the workflow.]*
+*[To be completed by Tam: summary of the workflow.]*
 
 ## 7 Testing and Conclusion
 
 ### 7.1 Test Strategy and Results
 
-*[To be completed by Duc: test plan, results and defects found.]*
+*[To be completed by Tam: test plan, results and defects found.]*
 
 ### 7.2 Deployment
 
-*[To be completed by Nhan: Docker setup and steps to rebuild the system.]*
+*[To be completed by Khanh: Docker setup and steps to rebuild the system.]*
 
 ### 7.3 Limitations and Future Work
 
-*[To be completed by Duc: limits of the final system and possible extensions.]*
+*[To be completed by Tam: limits of the final system and possible extensions.]*
 
 ### 7.4 Team Contributions
 
-Each member implements, documents and presents their own part of the system, and another member reviews each deliverable. Table 7.1 shows the role and responsibilities of each member.
+Tam and Khanh design the schema and views. Duc and Nhan build the procedures, triggers and web application on that design. Khanh and Tam also prepare the data, tune the queries, test the system, write the report and slides, and give the live demo. Table 7.1 shows the role and responsibilities of each member.
 
 **Table 7.1: Team Responsibilities**
 
 | Team Member | Role | Responsibilities |
 | --- | --- | --- |
-| Le Huy Tam | Database design lead | ERD, DDL and normalization to 3NF; contract rules, penalties, bans, race finalization and result locking |
-| Nguyen Hong Khanh | Database programming | Views and reports, seed data, calendar validation, cost cap, audit log and query tuning |
-| Nguyen Trong Nhan | Back end and security | Proposal and requirements, Flask back end, authentication, MySQL roles and grants, Docker deployment and large test dataset |
-| Nguyen The Minh Duc | Front end, testing and documentation | Web interface and dashboards, test plan and execution, integration of the report and slides, and live demo |
+| Le Huy Tam | Database design, testing and slides | ERD, DDL and normalization to 3NF; test plan and execution, slides, live demo and half of the report |
+| Nguyen Hong Khanh | Data, performance and report | Views and reports, seed data and large synthetic dataset, query tuning and load testing, live demo and half of the report |
+| Nguyen Trong Nhan | Back end and security | Proposal and requirements, Flask back end, authentication, MySQL roles and grants and Docker deployment |
+| Nguyen The Minh Duc | Procedures, triggers and front end | Procedures and triggers for contracts, penalties, bans, finalization, locking, calendar, cost cap and audit log; web interface and dashboards |
 
 ### 7.5 Project Timeline
 
@@ -626,7 +626,7 @@ gantt
 The schedule depends on several handovers between members:
 
 - **December 21 to 24:** Tam defines the schema while Nhan prepares the Flask application structure. Once column names and data types are agreed, Khanh loads sample data and Duc connects the web pages to the Flask routes.
-- **December 24 to 25:** Nhan generates the large test dataset. Khanh compares `EXPLAIN` plans while Duc checks the dashboards against query results. The team fixes defects before the code freeze and submits the design document on December 25.
+- **December 24 to 25:** Khanh generates the large test dataset and compares `EXPLAIN` plans while Tam checks the dashboards against query results. The team fixes defects before the code freeze and submits the design document on December 25.
 - **December 26 to 27:** The team completes the report and slides, prepares the demo script and holds the first rehearsal on December 26. The final submission follows on December 27. The class presentation is expected between January 11 and 15, 2027, once the instructor fixes the date.
 
 ## References
