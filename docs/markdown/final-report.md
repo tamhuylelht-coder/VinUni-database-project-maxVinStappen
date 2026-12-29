@@ -270,10 +270,10 @@ Table 2.3 summarizes the SQL constructs that turn the ERD into a MySQL schema. T
 | Constraints | `FOREIGN KEY`, `UNIQUE`, `CHECK`, `NOT NULL`, `ENUM` | 18 foreign keys, 10 unique keys and 21 `CHECK` constraints |
 | Indexes | `CREATE INDEX` | Three composite indexes for laps, penalties and expenses |
 | Partitions | `PARTITION BY RANGE` | A partitioned copy of the `lap` table for performance tests |
-| Views | `CREATE VIEW` | Five views for results and league rules, and six views for reports |
+| Views | `CREATE VIEW` | Five views for results and league rules, six views for reports, and one view that limits public access to penalties |
 | Procedures\* | `CREATE PROCEDURE` | Recording a penalty, finalizing a race and scheduling a race |
 | Triggers\* | `CREATE TRIGGER` | Contract rules, banned drivers, locks on finalized races and audit logging |
-| Roles and grants\* | `CREATE ROLE`, `CREATE USER`, `GRANT` | One account per role, with access to views and procedures only |
+| Accounts and grants\* | `CREATE USER`, `GRANT` | One account per role and one for login, each with only the rights it needs |
 
 The complete scripts are kept in the project repository, in the folder `db`. The scripts were run in order on an empty MySQL 8.4 server without errors, and all resulting columns match the ERD.
 
@@ -539,13 +539,28 @@ RLMS stores contracts, expenses and penalty decisions that must not be visible t
 
 ### 5.1 Authentication
 
-*[To be completed by Khanh: login process and session handling.]*
+Users sign in with a username and a password. The application reads the account through a prepared statement and compares the password with the stored hash. An unknown username and a wrong password give the same message. In both cases one hash is calculated, so the response time does not reveal which usernames exist.
+
+After a successful login, Flask keeps the user ID in a signed session cookie. The cookie has the following properties:
+
+- **Signature:** The cookie is signed with a secret key, so a user cannot change the ID without being detected.
+- **Timeout:** A session ends after 30 minutes without activity.
+- **Browser protection:** `HttpOnly` hides the cookie from scripts, and `SameSite=Lax` keeps it out of forms sent from other websites.
+
+The role and team are not stored in the cookie. They are read from `app_user` on every request, so a changed or deleted account loses its access immediately. Every form also carries a CSRF token, and a request without a valid token is rejected.
 
 ### 5.2 Password Protection
 
 Passwords are hashed with the bcrypt algorithm [5] in Python before they are sent to MySQL. Hashing works in one direction only, so the original password cannot be read from the database. The `password_hash` column stores the result.
 
-*[To be completed by Khanh: implementation and test of password checking.]*
+Each hash contains its own random salt, so two users with the same password have different hashes. The library `bcrypt` creates and checks the hashes with a cost factor of 12:
+
+```python
+def hash_password(password):
+    return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
+```
+
+New passwords must have between 8 and 72 bytes, because bcrypt reads at most 72 bytes. The rule applies to the user form and to the command that creates the first administrator. A login with a wrong password and a new password of five characters were both rejected in the tests. The audit triggers leave out the `password_hash` column, so hashes do not appear in the log.
 
 ### 5.3 Role-Based Access Control
 
@@ -565,7 +580,29 @@ Different users need different parts of the data. RLMS therefore defines four ro
 
 ### 5.4 Database-Level Security
 
-*[To be completed by Khanh: MySQL accounts, roles, grants and permission tests.]*
+The application checks the role of the user before it opens a protected page. The database checks it again, because each role connects through its own MySQL account. An error in the application therefore cannot give a role more rights than its account has. Table 5.2 lists the accounts, which the script `db/08_roles.sh` creates.
+
+**Table 5.2: MySQL Accounts and Their Rights**
+
+| Account | Used For | Rights |
+| --- | --- | --- |
+| `rlms_auth` | Login | Reads five columns of `app_user`, including the password hash |
+| `rlms_public` | Public pages | Reads the calendar, results, standings and the penalties of finalized races |
+| `rlms_steward` | Race decisions | Public rights; reads penalties, bans and the cost cap; enters results; runs `sp_record_penalty` and `sp_finalize_race` |
+| `rlms_manager` | Team overview | Public rights; reads expenses, contracts, laps and the cost cap |
+| `rlms_admin` | Records | Reads all tables; edits seasons, tracks, races, teams, drivers, contracts, expenses and users; runs `sp_schedule_race` |
+
+Three details limit the rights further:
+
+- **Procedures:** A steward cannot insert a penalty directly. The procedure is the only way, so the ban rule is always applied.
+- **Columns:** Stewards have no right to write `race_result.final_pos`, and the administrator has no right to write `race.status`.
+- **Public penalties:** The view `v_final_penalties` returns only the penalties of finalized races. The public account cannot read the `penalty` table.
+
+All values reach MySQL through prepared statements. The statement and its values are sent separately, so input from a form is never read as SQL. Table and column names cannot be sent this way. They are taken from a fixed list in the code.
+
+The script `tests/nhan/check_roles.py` tests the accounts. It runs 6 statements that must be allowed and 20 that must be refused, such as a public user reading password hashes or an administrator deleting audit records. All 26 checks passed on MySQL 8.4 in Docker.
+
+Two limits remain. MySQL has no row-level security, so the restriction of a manager to one team depends on the application. A steward also needs the right to change `race.status` in order to mark a race as completed. The website uses it only for that step, but the account itself could set a race to finalized without the procedure.
 
 ### 5.5 Auditing and Accountability
 
@@ -602,7 +639,14 @@ The log has limits:
 
 ### 5.6 Environment and Configuration Security
 
-*[To be completed by Khanh: handling of passwords and keys in the environment file.]*
+Passwords and keys are never written in the code. They are read from a file named `.env`, which Git ignores. The repository contains only `.env.example`, which lists the variable names without values. The settings are protected in four ways:
+
+- **Separate passwords:** The MySQL root account and the five application accounts each have their own password. A command in `.env.example` fills the file with random values.
+- **Missing values:** Docker Compose stops with a message if a password or the secret key is missing. The script that creates the accounts also rejects passwords shorter than 12 characters.
+- **Root password:** Only the database container receives it. The web container receives the five application passwords and the secret key.
+- **Network:** The database port is not published, and the website accepts connections only from the computer that runs it.
+
+The website runs on HTTP, because the demonstration uses a single computer. A public installation would need HTTPS and the `Secure` cookie setting.
 
 ### 5.7 Summary
 
@@ -612,11 +656,51 @@ The log has limits:
 
 ### 6.1 Overview
 
-*[To be completed by Tam: architecture figure and overview of the workflow.]*
+RLMS consists of a browser interface, a Flask application and a MySQL database. The application and the database run in two Docker containers, as shown in Figure 6.1.
+
+![Architecture of the RLMS](../report/figures/architecture.svg)
+
+**Figure 6.1: Architecture of the RLMS**
+
+A request passes through the following steps:
+
+1. Flask reads the session cookie and loads the user, role and team from the database.
+2. A protected page checks the role and returns error 403 if it does not match.
+3. The application connects with the MySQL account of the role and sets `@app_user_id` for the audit log.
+4. The route runs prepared statements, reads views or calls a procedure.
+5. A template turns the rows into a page, and the connection is closed.
+
+Each request uses a new connection, so the user ID of one request cannot remain for another user. When a trigger or procedure rejects a change, its message is shown on the page. All other database errors are written to the server log, and the user sees only a general message.
 
 ### 6.2 User Access and Authentication
 
-*[To be completed by Tam: path from the login page to the role of the user.]*
+Standings, the race calendar and race pages are open to everyone. All other pages require a login. After the login, the user is sent to the first page of the role, as shown in Table 6.1.
+
+**Table 6.1: First Page and Protected Pages of Each Role**
+
+| Role | First Page | Protected Pages |
+| --- | --- | --- |
+| Public | Standings | None |
+| Steward | Race calendar | Results, penalties, cost cap |
+| Team manager | Team overview | Team overview |
+| Admin | Drivers | Records, audit log |
+
+A decorator on each protected route names the role that may open it:
+
+```python
+@bp.get('/manager')
+@require_role('manager')
+def overview():
+    team = g.user['team_id']
+```
+
+The team comes from the account of the user and never from the address or a form. Adding another team ID to the address therefore has no effect. Figure 6.2 shows the login page after a failed attempt.
+
+![Login page after a failed attempt](../evidence/nhan/01-login-failed.png)
+
+**Figure 6.2: Login Page After a Failed Attempt**
+
+The browser tests confirmed this behavior. Visitors without a login received error 403 on protected pages, and two managers saw only the expenses of their own teams.
 
 ### 6.3 Role-Based Dashboard Routing
 
@@ -646,7 +730,23 @@ The log has limits:
 
 ### 7.2 Deployment
 
-*[To be completed by Khanh: Docker setup and steps to rebuild the system.]*
+The system starts with Docker Compose on a computer that has only Docker installed. Table 7.1 describes the two services.
+
+**Table 7.1: Docker Services**
+
+| Service | Image | Task |
+| --- | --- | --- |
+| `db` | `mysql:8.4` | Runs the scripts in the folder `db` in number order on the first start and keeps the data in a volume |
+| `web` | `python:3.12-slim` | Installs the libraries with fixed versions and runs Flask with Gunicorn on port 5000 |
+
+The web service waits until the database is ready. The health check logs in as `rlms_public` and reads a table, so it succeeds only after every script has finished. The following steps rebuild the system:
+
+1. Copy `.env.example` to `.env` and fill in the values.
+2. Run `docker compose up --build`.
+3. Create the first administrator with `docker compose exec web flask create-user NAME admin`.
+4. Open `http://localhost:5000/login`.
+
+The command `docker compose down -v` deletes the database, and the next start builds it again from the scripts. The setup was tested on Windows with MySQL 8.4.13. All scripts ran without errors, and the 26 permission checks passed.
 
 ### 7.3 Limitations and Future Work
 
@@ -654,9 +754,9 @@ The log has limits:
 
 ### 7.4 Team Contributions
 
-Tam and Khanh design the schema and views. Duc and Nhan build the procedures, triggers and web application on that design. Khanh and Tam also prepare the data, tune the queries, test the system, write the report and slides, and give the live demo. Table 7.1 shows the role and responsibilities of each member.
+Tam and Khanh design the schema and views. Duc and Nhan build the procedures, triggers and web application on that design. Khanh and Tam also prepare the data, tune the queries, test the system, write the report and slides, and give the live demo. Table 7.2 shows the role and responsibilities of each member.
 
-**Table 7.1: Team Responsibilities**
+**Table 7.2: Team Responsibilities**
 
 | Team Member | Role | Responsibilities |
 | --- | --- | --- |

@@ -1,0 +1,5 @@
+*
+!app
+!tests/nhan
+!requirements.txt
+**/__pycache__

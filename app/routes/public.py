@@ -1,0 +1,45 @@
+# Pages open to everyone
+from flask import Blueprint, redirect
+
+from ..db import sql
+from .common import RACE, get_race, show
+
+bp = Blueprint('public', __name__)
+
+
+@bp.get('/')
+def home():
+	return redirect('/standings')
+
+
+# Race calendar
+@bp.get('/calendar')
+def calendar():
+	return show('calendar', races=sql(RACE + ' ORDER BY race_date'))
+
+
+# Race classification: official order once finalized, provisional before
+@bp.get('/races/<int:race_id>')
+def race(race_id):
+	info = get_race(race_id)
+	rows = sql("""
+		SELECT d.name AS driver_name, t.name AS team_name,
+		       v.laps_completed, v.adjusted_time_ms,
+		       IF(v.is_dsq, 'dsq', v.status) AS status,
+		       IF(r.status = 'finalized', rr.final_pos, v.provisional_pos) AS position,
+		       IF(r.status = 'finalized', COALESCE(ps.points, 0), v.provisional_points) AS points
+		FROM v_race_classification v
+		JOIN race r USING (race_id)
+		JOIN race_result rr USING (race_id, driver_id, team_id)
+		JOIN driver d USING (driver_id)
+		JOIN team t USING (team_id)
+		LEFT JOIN points_scheme ps ON ps.position = rr.final_pos
+		WHERE v.race_id = %s
+		ORDER BY position IS NULL, position""", race_id)
+	fastest = sql("""
+		SELECT f.*, d.name AS driver_name
+		FROM v_fastest_laps f JOIN driver d USING (driver_id)
+		WHERE race_id = %s""", race_id)
+	# The view holds finalized races only
+	penalties = sql('SELECT * FROM v_final_penalties WHERE race_id = %s', race_id)
+	return show('race', race=info, rows=rows, fastest=fastest, penalties=penalties)
