@@ -61,3 +61,12 @@ python tests/khanh/check_audit.py
 ```
 
 Tests the audit triggers in `rlms-db`, prints the log row used in report 5.5 and restores the demo data.
+
+## Website and live demo
+
+```powershell
+docker compose up --build -d
+python tests/khanh/check_web.py
+```
+
+Signs in as each role, runs the demo through the web pages, then **resets the demo data** in the Compose database. It needs `.env` (see `.env.example`).

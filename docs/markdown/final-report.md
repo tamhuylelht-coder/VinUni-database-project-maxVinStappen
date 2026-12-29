@@ -572,8 +572,8 @@ Different users need different parts of the data. RLMS therefore defines four ro
 | --- | --- | --- | --- | --- |
 | Results, standings, calendar | Yes | Yes | Yes | Yes |
 | Public performance statistics | Yes | Yes | Yes | Yes |
-| Laps and pit stops | No | All teams | Own team | Yes |
-| Penalties and bans | Final only | Create until finalized | View own team | Yes |
+| Laps and pit stops | No | No | Own team | Yes |
+| Penalties and bans | Final only | Create until finalized | Final only | Yes |
 | Contracts and expenses | No | No | Own team | Yes |
 | Cost-cap status | No | View all teams | Own team | Yes |
 | Users, roles, audit log | No | No | No | Yes |
@@ -630,9 +630,11 @@ new_values   {"race_id": 29, "driver_id": 3, "penalty_points": 2,
               "time_penalty_s": 5, "description": "Causing a collision"}
 ```
 
+When the same step was made through the website, the log recorded the ID of the signed-in steward and the account `rlms_steward`.
+
 The log has limits:
 
-- An account with the `DROP` or `TRIGGER` privilege, such as `root`, can empty the table with `TRUNCATE` or remove the triggers. A test confirmed this for `TRUNCATE`.
+- An account with the `DROP` or `TRIGGER` privilege, such as `root`, can empty the table with `TRUNCATE` or remove the triggers. No application account has these privileges. A test confirmed that `root` can use `TRUNCATE`.
 - `app_user_id` is only as reliable as the code that sets the variable.
 - Changes to seasons, tracks, teams, drivers, races, bans, laps and the points scheme are not logged.
 - Rejected attempts are not recorded.
@@ -650,7 +652,15 @@ The website runs on HTTP, because the demonstration uses a single computer. A pu
 
 ### 5.7 Summary
 
-*[To be completed by Khanh: summary of the security controls.]*
+RLMS protects its data in several layers, so that one mistake does not open everything:
+
+- **Identity:** Passwords are stored as salted bcrypt hashes. Sessions are signed, end after 30 minutes without activity, and every form carries a CSRF token.
+- **Access:** Protected pages check the role, and each role also connects through its own MySQL account with limited rights.
+- **Input:** Values reach MySQL only through prepared statements.
+- **Accountability:** Triggers record changes to results, penalties, contracts, expenses and users, and no application account can change or delete the log.
+- **Secrets:** Passwords and keys are read from a `.env` file that is not committed, and the database port is not published.
+
+The main limits are that team managers are separated only by the application, that the steward account could set a race to finalized without the procedure, and that the website uses HTTP.
 
 ## 6 End-to-End System Workflow
 
@@ -745,6 +755,8 @@ The web service waits until the database is ready. The health check logs in as `
 2. Run `docker compose up --build`.
 3. Create the first administrator with `docker compose exec web flask create-user NAME admin`.
 4. Open `http://localhost:5000/login`.
+
+The first start also loads the demonstration data. Its five accounts, such as `steward` and `manager_cobalt`, use the password that was given to the data generator, so the administrator created in step 3 needs a different name from `admin`.
 
 The command `docker compose down -v` deletes the database, and the next start builds it again from the scripts. The setup was tested on Windows with MySQL 8.4.13. All scripts ran without errors, and the 26 permission checks passed.
 
