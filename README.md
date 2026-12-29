@@ -143,7 +143,7 @@ Duc and Nhan hand over notes and code excerpts for the report, and everyone supp
 
 ## 6. Project Timeline
 
-| Date (2026) | Milestone | Planned activities |
+| Date (2026 unless noted) | Milestone | Planned activities |
 |-------------|-----------|--------------------|
 | Dec 13 | Team registration and topic selection | Propose ideas, create the GitHub repository, add collaborators, submit README and link |
 | Dec 14-21 | Requirements and peer review | Finalize requirements, review other teams' proposals, resolve the feedback issue, publish proposal v2 |
@@ -152,7 +152,7 @@ Duc and Nhan hand over notes and code excerpts for the report, and everyone supp
 | Dec 24-25 | Testing and tuning | Constraint and role tests, large generated dataset, `EXPLAIN` before/after, dashboards, bug fixes; code freeze Dec 25 |
 | Dec 26 | Report and slides | Report (PDF) and slides (PDF) complete, demo script, first rehearsal |
 | Dec 27 | Final submission | Last rehearsals, submission of report, slides and documented code on GitHub (tag `v1.0`) |
-| Dec 28 | Final presentation | 10-15 minute demo: CRUD, reports, admin functions; Q&A |
+| Jan 11-15, 2027 (date not fixed) | Final presentation | 10-15 minute demo: CRUD, reports, admin functions; Q&A |
 
 ---
 

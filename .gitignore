@@ -231,3 +231,6 @@ backups/*
 !backups/README.md
 db/perf/data/*
 !db/perf/data/README.md
+
+# Personal working notes, shared by hand
+guide/

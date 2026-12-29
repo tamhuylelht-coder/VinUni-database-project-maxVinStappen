@@ -394,7 +394,7 @@ Roles and grants* & \texttt{CREATE ROLE}, \texttt{CREATE USER}, \texttt{GRANT} &
 \label{tab:ddl}
 \end{table}
 
-The complete scripts are kept in the project repository, in the folder \texttt{docs/design-document/sql}. The scripts were run in order on an empty MySQL 8.4 server without errors, and all resulting columns match the ERD.
+The complete scripts are kept in the project repository, in the folder \texttt{db}. The scripts were run in order on an empty MySQL 8.4 server without errors, and all resulting columns match the ERD.
 
 \medskip
 The constructs marked with an asterisk belong to the implementation milestone. They are listed here because the table design already prepares for them. For example, \code{race.status} allows a trigger to recognize a finalized race, and \code{audit_log} is ready to receive rows from audit triggers.
@@ -667,7 +667,7 @@ The column order follows the structure of the queries. Columns used to select ro
 \pending{Khanh}{query plans and timings before and after indexing}
 
 \section{Load Testing}
-\pending{Nhan}{size of the generated dataset, loading method and load time}
+\pending{Khanh}{size of the generated dataset, loading method and load time}
 
 \section{Summary}
 \pending{Khanh}{main results of the measurements}
@@ -677,13 +677,13 @@ The column order follows the structure of the queries. Columns used to select ro
 RLMS stores contracts, expenses and penalty decisions that must not be visible to every user. Security is therefore applied in both the application and the database. This chapter describes how users are identified, what each role may do and how changes are recorded.
 
 \section{Authentication}
-\pending{Nhan}{login process and session handling}
+\pending{Khanh}{login process and session handling}
 
 \section{Password Protection}
 Passwords are hashed with the bcrypt algorithm~\cite{provos} in Python before they are sent to MySQL. Hashing works in one direction only, so the original password cannot be read from the database. The \code{password_hash} column stores the result.
 
 \medskip
-\pending{Nhan}{implementation and test of password checking}
+\pending{Khanh}{implementation and test of password checking}
 
 \section{Role-Based Access Control}
 Different users need different parts of the data. RLMS therefore defines four roles, and each role receives only the access it needs. Table~\ref{tab:access} summarizes this access. Team managers see only the rows of their own team.
@@ -708,7 +708,7 @@ Users, roles, audit log & No & No & No & Yes\\
 \end{table}
 
 \section{Database-Level Security}
-\pending{Nhan}{MySQL accounts, roles, grants and permission tests}
+\pending{Khanh}{MySQL accounts, roles, grants and permission tests}
 
 \section{Auditing and Accountability}
 The \code{audit_log} table stores who changed a row, when it was changed, and its old and new values. A trigger sees only the shared MySQL account and not the user of the web application. Flask will therefore set the session variable \texttt{@app\_user\_id} before each change, and the trigger will copy it into the log.
@@ -717,21 +717,21 @@ The \code{audit_log} table stores who changed a row, when it was changed, and it
 \pending{Khanh}{audit triggers, tests and remaining limits}
 
 \section{Environment and Configuration Security}
-\pending{Nhan}{handling of passwords and keys in the environment file}
+\pending{Khanh}{handling of passwords and keys in the environment file}
 
 \section{Summary}
-\pending{Nhan}{summary of the security controls}
+\pending{Khanh}{summary of the security controls}
 
 \chapter{End-to-End System Workflow}
 \label{ch:workflow}
 \section{Overview}
-\pending{Duc}{architecture figure and overview of the workflow}
+\pending{Tam}{architecture figure and overview of the workflow}
 
 \section{User Access and Authentication}
-\pending{Duc}{path from the login page to the role of the user}
+\pending{Tam}{path from the login page to the role of the user}
 
 \section{Role-Based Dashboard Routing}
-\pending{Duc}{pages of each role with screenshots}
+\pending{Tam}{pages of each role with screenshots}
 
 \section{Race Data Entry}
 \pending{Tam}{path of a race result from the form to the database}
@@ -740,24 +740,24 @@ The \code{audit_log} table stores who changed a row, when it was changed, and it
 \pending{Tam}{sequence from a penalty to a ban and a finalized race}
 
 \section{Finance and Cost Cap}
-\pending{Duc}{team expenses and their effect on the constructor standings}
+\pending{Tam}{team expenses and their effect on the constructor standings}
 
 \section{Summary}
-\pending{Duc}{summary of the workflow}
+\pending{Tam}{summary of the workflow}
 
 \chapter{Testing and Conclusion}
 \label{ch:conclusion}
 \section{Test Strategy and Results}
-\pending{Duc}{test plan, results and defects found}
+\pending{Tam}{test plan, results and defects found}
 
 \section{Deployment}
-\pending{Nhan}{Docker setup and steps to rebuild the system}
+\pending{Khanh}{Docker setup and steps to rebuild the system}
 
 \section{Limitations and Future Work}
-\pending{Duc}{limits of the final system and possible extensions}
+\pending{Tam}{limits of the final system and possible extensions}
 
 \section{Team Contributions}
-Each member implements, documents and presents their own part of the system, and another member reviews each deliverable. Table~\ref{tab:team} shows the role and responsibilities of each member.
+Tam and Khanh design the schema and views. Duc and Nhan build the procedures, triggers and web application on that design. Khanh and Tam also prepare the data, tune the queries, test the system, write the report and slides, and give the live demo. Table~\ref{tab:team} shows the role and responsibilities of each member.
 
 \begin{table}[H]
 \centering\small
@@ -765,13 +765,13 @@ Each member implements, documents and presents their own part of the system, and
 \toprule
 \textbf{Team Member} & \textbf{Role} & \textbf{Responsibilities}\\
 \midrule
-Le Huy Tam & Database design lead & ERD, DDL and normalization to 3NF; contract rules, penalties, bans, race finalization and result locking\\
+Le Huy Tam & Database design, testing and slides & ERD, DDL and normalization to 3NF; test plan and execution, slides, live demo and half of the report\\
 \addlinespace[1pt]
-Nguyen Hong Khanh & Database programming & Views and reports, seed data, calendar validation, cost cap, audit log and query tuning\\
+Nguyen Hong Khanh & Data, performance and report & Views and reports, seed data and large synthetic dataset, query tuning and load testing, live demo and half of the report\\
 \addlinespace[1pt]
-Nguyen Trong Nhan & Back end and security & Proposal and requirements, Flask back end, authentication, MySQL roles and grants, Docker deployment and large test dataset\\
+Nguyen Trong Nhan & Back end and security & Proposal and requirements, Flask back end, authentication, MySQL roles and grants and Docker deployment\\
 \addlinespace[1pt]
-Nguyen The Minh Duc & Front end, testing and documentation & Web interface and dashboards, test plan and execution, integration of the report and slides, and live demo\\
+Nguyen The Minh Duc & Procedures, triggers and front end & Procedures and triggers for contracts, penalties, bans, finalization, locking, calendar, cost cap and audit log; web interface and dashboards\\
 \bottomrule
 \end{tabularx}
 \caption{Team Responsibilities}
