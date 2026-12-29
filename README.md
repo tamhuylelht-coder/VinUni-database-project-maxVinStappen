@@ -128,16 +128,16 @@ Preliminary outline (14 entities); to be finalized in the design document (ERD, 
 
 ## 5. Team Members and Roles
 
-Each member owns sections of the project: builds them, documents them in the report and slides, and presents them. Another member reviews every deliverable.
+Tam and Khanh design the schema and views. Duc and Nhan build the procedures, triggers and web application on that design. Khanh and Tam also prepare the data, tune the queries, test the system, write the report and slides, and give the live demo.
 
 | Member | Primary role | Sections owned |
 |--------|--------------|----------------|
-| Le Huy Tam | Database design lead | ERD, DDL, normalization to 3NF; business rules (contracts, penalties and bans, finalization and locking) |
-| Nguyen Hong Khanh | Database programming | Views and reports, seed data, calendar validation, cost cap, audit log, performance tuning |
-| Nguyen Trong Nhan | Back end and security | Proposal and requirements, Flask back end, authentication, MySQL roles and grants, Docker deployment, large test dataset |
-| Nguyen The Minh Duc | Front end, testing, documentation | Web interface and dashboards, test plan and execution, report and slide integration, demo |
+| Le Huy Tam | Database design, testing and slides | ERD, DDL and normalization to 3NF; test plan and execution, slides, live demo and half of the report |
+| Nguyen Hong Khanh | Data, performance and report | Views and reports, seed data and large synthetic dataset, query tuning and load testing, live demo and half of the report |
+| Nguyen Trong Nhan | Back end and security | Proposal and requirements, Flask back end, authentication, MySQL roles and grants and Docker deployment |
+| Nguyen The Minh Duc | Procedures, triggers and front end | Procedures and triggers for contracts, penalties, bans, finalization, locking, calendar, cost cap and audit log; web interface and dashboards |
 
-Everyone contributes to testing and documentation, and supports the others when needed.
+Duc and Nhan hand over notes and code excerpts for the report, and everyone supports the others when needed.
 
 ---
 
