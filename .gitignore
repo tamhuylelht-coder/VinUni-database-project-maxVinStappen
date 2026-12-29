@@ -221,3 +221,13 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# RLMS local storage
+.env.*
+!.env.example
+work/*
+!work/README.md
+backups/*
+!backups/README.md
+db/perf/data/*
+!db/perf/data/README.md

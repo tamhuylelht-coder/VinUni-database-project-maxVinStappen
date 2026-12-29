@@ -1,0 +1,855 @@
+\documentclass[11pt,letterpaper,oneside]{report}
+\usepackage[margin=2.5cm,footskip=30pt]{geometry}
+\usepackage[OT1]{fontenc}
+\renewcommand{\rmdefault}{cmr}
+\renewcommand{\sfdefault}{cmss}
+\renewcommand{\ttdefault}{cmtt}
+\usepackage{textcomp,booktabs,tabularx,graphicx,amsmath,float,pdflscape,enumitem,listings,afterpage}
+\usepackage[colorlinks=true,linkcolor=black,citecolor=blue,urlcolor=blue,
+ pdftitle={RLMS: Database Design Document},
+ pdfauthor={Group maxVinStappen}]{hyperref}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{2em}
+\raggedbottom
+
+% Database object names in typewriter type
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+% Vertically centred text columns, and a boxed variant aligned at the top
+\renewcommand{\tabularxcolumn}[1]{m{#1}}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{M}[1]{>{\raggedright\arraybackslash}m{#1}}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newlist{cellitems}{itemize}{1}
+\setlist[cellitems]{label=\textbullet,leftmargin=1.2em,nosep,
+  before=\vspace{-0.6\baselineskip}}
+\setlist[itemize,1]{itemsep=0pt}
+\setlist[enumerate,1]{itemsep=0pt}
+\setlength{\extrarowheight}{2pt}
+
+% Chapter headings with a horizontal rule, also for Contents and References
+\makeatletter
+\newcommand{\ruledhead}[1]{%
+  \vbox{%
+    \vbox to 90.66bp{\vfil\hbox{\Huge\bfseries\smash{#1}}}%
+    \kern19.983bp
+    \hrule height .4pt width \textwidth
+    \kern39.85bp}%
+  \nobreak\nointerlineskip}
+\renewcommand{\@makechapterhead}[1]{\ruledhead{\thechapter\quad #1}}
+\renewcommand{\@makeschapterhead}[1]{\ruledhead{#1}}
+\makeatother
+\renewcommand{\bibname}{References}
+
+% SQL listings in two columns. \sqlbox{file}{marker}{title} prints the lines
+% between "-- BEGIN marker" and "-- END marker" and never splits a statement.
+\lstset{language=SQL,basicstyle=\ttfamily\fontsize{8}{8.8}\selectfont,columns=fullflexible,
+  keepspaces=true,showstringspaces=false,breaklines=true,upquote=true,
+  keywordstyle={},commentstyle=\itshape,aboveskip=3pt,belowskip=0pt}
+\newcommand{\sqlbox}[3]{\noindent\begin{minipage}{\linewidth}
+  {\small\bfseries\strut #3}\par\vspace{1pt}\hrule
+  \lstinputlisting[rangebeginprefix=--\ BEGIN\ ,rangeendprefix=--\ END\ ,
+    includerangemarker=false,linerange=#2-#2]{#1}
+  \end{minipage}\par\vspace{10pt}}
+\newcommand{\sqlcols}[2]{\noindent
+  \begin{minipage}[t]{0.485\textwidth}\vspace{0pt}#1\end{minipage}\hfill
+  \begin{minipage}[t]{0.485\textwidth}\vspace{0pt}#2\end{minipage}\par}
+
+\begin{document}
+
+% Cover page
+\begin{titlepage}
+\centering
+\vspace*{0.4cm}
+{\LARGE\bfseries RLMS - Racing League Management System\par}
+\vspace{0.55cm}
+{\Large\bfseries Database Design Document\par}
+\vspace{0.9cm}
+{\itshape Submitted in partial fulfillment of the\\ requirements for the Term Project\par}
+\vspace{0.55cm}
+{\itshape of\par}
+\vspace{0.55cm}
+{\large\bfseries COMP3030: Databases and Database Systems\par}
+\vspace{0.55cm}
+{\itshape by\par}
+\vspace{0.45cm}
+{\large\bfseries
+\begin{tabular*}{0.62\textwidth}{@{}l@{\extracolsep{\fill}}r@{}}
+Le Huy Tam & V202502500\\
+Nguyen Hong Khanh & V202502310\\
+Nguyen Trong Nhan & V202502098\\
+Nguyen The Minh Duc & V202502045
+\end{tabular*}\par}
+\vspace{0.3cm}
+{\bfseries Group maxVinStappen\par}
+\vspace{0.3cm}
+{\small\textbf{GitHub:} \url{https://github.com/tamhuylelht-coder/VinUni-database-project-maxVinStappen}\par}
+\vspace{0.7cm}
+Under the supervision of\par
+\vspace{0.4cm}
+{\large\bfseries Dr. Le Duy Dung\par}
+\vspace{0.3cm}
+Teaching Assistants\par
+\vspace{0.2cm}
+{\large\bfseries Nguyen Xuan Tung\\ Nguyen Thi Ha Lan\par}
+\vspace{0.8cm}
+\includegraphics[width=4.5cm]{figures/vinuni.png}\par
+\vspace{0.8cm}
+{\bfseries COLLEGE OF ENGINEERING AND COMPUTER SCIENCE\par
+\vspace{0.2cm}VINUNIVERSITY\par
+\vspace{0.8cm}DECEMBER 25, 2026\par}
+\end{titlepage}
+\setcounter{page}{2}
+
+\tableofcontents
+
+\chapter{Motivation \& Problem Definition}
+\section{Motivation}
+Racing leagues are well-known for having rules that are highly dependent on each other. For example, a penalty issued after a race changes the finishing order, the new order changes the championship points, and repeated penalties lead to a race ban~\cite{f1}. Team spending is also limited by a cost cap~\cite{fia}. Thus, when these rules are applied by hand, for example in spreadsheets, one correction can require changes in several places, and it is difficult to track who made them.
+
+\medskip
+Considering this pain point, it is clear that the domain is well suited to a relational database. Evidently, contracts must not overlap in time, race classifications must stay consistent with penalties, and results must stop changing after the stewards confirm them. Financial data must also be visible only to the team that owns it. Normal academic or student-level projects, however, often handle such rules in application code, limiting the database only for storage.
+
+\medskip
+The motivation of this project is therefore twofold. First, RLMS aims to show that a database can enforce the rules of a league itself, through constraints, views, procedures, triggers and roles. Second, the project aims to provide a system that others can rebuild and inspect.
+
+All data are generated and do not describe any real team or driver.
+
+\section{Problem Definition}
+The problem addressed by this project is the lack of a small and reproducible league management system in which the database, and not the user, keeps the rules consistent. Five specific problems arise:
+\begin{itemize}
+\item \textbf{Changing results:} Positions must reflect the latest penalties, and they must stop changing once a race is finalized.
+\item \textbf{Overlapping contracts:} A driver cannot have two contracts at the same time. A \texttt{CHECK} constraint sees only one row and cannot detect the conflict.
+\item \textbf{Penalty points and bans:} Points expire after 12 months, and a driver who reaches 12 active points must miss the next race.
+\item \textbf{Sensitive data:} Contracts and expenses must be visible only to certain roles, and every change must be traceable to a user.
+\item \textbf{Disconnected finances:} Expenses should influence the championship through a season cost cap.
+\end{itemize}
+The goal is to design a relational database and a web interface that solve these problems together. The database is responsible for correctness and consistency, while the application only handles login, forms and charts.
+
+The project makes the following assumptions:
+\begin{itemize}
+\item \textbf{Finality:} Results cannot change after a race is finalized. Appeals are not modeled.
+\item \textbf{Penalty points:} A served ban clears all points of the driver. The real rules deduct 12 points~\cite{f1}.
+\item \textbf{Cost cap:} Cap amounts and points deductions are fictional values inspired by the FIA breach categories~\cite{fia}.
+\item \textbf{Data:} All records are generated and do not describe any real team or driver.
+\item \textbf{Exclusions:} Sponsors, staff, cars and ticket sales are not part of the database.
+\end{itemize}
+
+\chapter{Database Design}
+\label{ch:design}
+The design of the RLMS database begins with the requirements of the league and ends with a schema that MySQL can run. This chapter presents the functional and non-functional requirements, the Entity-Relationship Diagram, the normalization proof and an overview of the Data Definition Language (DDL). Each step builds on the one before it.
+
+\section{Requirements}
+\subsection{Functional Requirements}
+Functional requirements describe what the database must do for the league. In RLMS they go beyond storing records: the database also derives race classifications, applies penalty and contract rules, and controls when a result becomes final. The identifiers FR1 to FR10 follow the project proposal.
+
+\subsubsection*{Entity Management (FR1)}
+The database shall support the management of all league records:
+\begin{itemize}
+\item Create, read, update and delete seasons, tracks, races, teams, drivers, contracts, expenses and users
+\item Search, filter and sort these records through parameterized SQL
+\end{itemize}
+
+\subsubsection*{Race Results and Standings (FR2)}
+The database shall derive every classification from recorded facts:
+\begin{itemize}
+\item Record the qualifying and race result of each driver in each race
+\item Calculate provisional positions and points from race times, time penalties, disqualifications and the points scheme
+\item Calculate driver and constructor standings from finalized races only
+\end{itemize}
+
+\subsubsection*{Race Calendar (FR3)}
+The calendar of a season shall be free of conflicts:
+\begin{itemize}
+\item Schedule races for a season with a round number, a track and a date
+\item Reject a repeated round number, track or date within the same season
+\end{itemize}
+
+\subsubsection*{Contract Management (FR4)}
+Contracts link drivers to teams over time and shall follow the league rules:
+\begin{itemize}
+\item Record race and reserve contracts, including open-ended contracts
+\item Reject overlapping contracts for the same driver
+\item Reject more than two race drivers for one team at the same time
+\end{itemize}
+
+\subsubsection*{Penalties and Race Bans (FR5)}
+The database shall apply the consequences of steward decisions:
+\begin{itemize}
+\item Record time penalties, penalty points and disqualifications
+\item Ban a driver from the next race when 12 active penalty points are reached within 12 months
+\item Clear the points of a driver once the ban has been served
+\item Reject the entry of a banned driver in the banned race
+\end{itemize}
+
+\subsubsection*{Race Finalization (FR6)}
+Results shall stop changing after the stewards confirm them:
+\begin{itemize}
+\item Save the final position of each classified driver
+\item Mark the bans of the race as served
+\item Lock the results and penalties of the race
+\end{itemize}
+
+\subsubsection*{Season Cost Cap (FR7)}
+Team spending shall influence the championship:
+\begin{itemize}
+\item Compare the eligible spending of each team with the cap of the season
+\item Flag each breach as minor or material and deduct constructor points
+\end{itemize}
+
+\subsubsection*{Reporting and Dashboards (FR8 and FR10)}
+The database shall provide the figures shown in reports and dashboards:
+\begin{itemize}
+\item Daily, monthly and annual expenses of each team
+\item Standings, fastest laps, average pit-stop times and teammate comparisons
+\item Charts of standings, spending against the cap and performance statistics on the web dashboard
+\end{itemize}
+
+\subsubsection*{Authentication and Auditing (FR9)}
+Access and changes shall be traceable to a user:
+\begin{itemize}
+\item Authenticate users and restrict their actions according to their role
+\item Write every change to results, penalties, contracts, expenses and users to an immutable audit log
+\end{itemize}
+
+\subsection{Non-Functional Requirements}
+Non-functional requirements define the qualities the system must keep while it provides the functions above.
+
+\subsubsection*{Database and Performance}
+\begin{itemize}
+\item Use MySQL 8.4 with the InnoDB storage engine
+\item Keep the schema in Third Normal Form (3NF) and document every exception
+\item Support frequent queries with composite indexes, and compare query plans and timings before and after indexing on several hundred thousand laps
+\end{itemize}
+
+\subsubsection*{Security}
+\begin{itemize}
+\item Hash passwords with bcrypt~\cite{provos} in Python, so that plaintext passwords never reach MySQL
+\item Use prepared statements to prevent SQL injection
+\item Provide one MySQL account per role, with access through views and procedures
+\end{itemize}
+
+\subsubsection*{Reliability and Auditability}
+\begin{itemize}
+\item Enforce rules with keys, \texttt{NOT NULL}, \texttt{UNIQUE} and \texttt{CHECK} constraints
+\item Run updates with several steps in one transaction
+\item Prevent every application account from changing or deleting audit records
+\end{itemize}
+
+\subsubsection*{Usability and Reproducibility}
+\begin{itemize}
+\item Provide a responsive web interface with filtering, sorting and readable error messages
+\item Keep the schema, sample data and tests in the repository, so that the system can be rebuilt on a clean MySQL server
+\end{itemize}
+
+\subsection{User Roles and Access}
+Different users need different parts of the data. RLMS therefore defines four roles, and each role receives only the access it needs. Table~\ref{tab:access} summarizes this access. Team managers see only the rows of their own team.
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{Lllll}
+\toprule
+\textbf{Data} & \textbf{Public} & \textbf{Steward} & \textbf{Team Manager} & \textbf{Admin}\\
+\midrule
+Results, standings, calendar & Yes & Yes & Yes & Yes\\
+Public performance statistics & Yes & Yes & Yes & Yes\\
+Laps and pit stops & No & All teams & Own team & Yes\\
+Penalties and bans & Final only & Create until finalized & View own team & Yes\\
+Contracts and expenses & No & No & Own team & Yes\\
+Cost-cap status & No & View all teams & Own team & Yes\\
+Users, roles, audit log & No & No & No & Yes\\
+\bottomrule
+\end{tabularx}
+\caption{Access to League Data by Role}
+\label{tab:access}
+\end{table}
+
+\section{Entity-Relationship Diagram}
+\label{ch:erd}
+Figure~\ref{fig:erd} presents the Entity-Relationship Diagram (ERD) of the RLMS database. It shows the 14 entities, their attributes and the 18 foreign keys that connect them. The diagram is the foundation of the design: the tables, columns and relationships in the following sections are taken directly from it.
+
+\medskip
+\textbf{League Workflow Overview:}
+\begin{itemize}
+\item A season contains races, and each race takes place at one track
+\item Teams sign drivers through contracts with a start date and an optional end date
+\item Each driver who enters a race receives one result and a set of laps
+\item Stewards record penalties, which change the provisional classification
+\item A driver who reaches 12 active points receives a ban for the next race
+\item Finalizing a race fixes its positions, which then count toward the standings
+\item Team expenses are compared with the cost cap of the season
+\end{itemize}
+
+\afterpage{%
+\begin{figure}[p]
+\centering
+\makebox[\linewidth][c]{\includegraphics[width=19.5cm]{figures/erd.pdf}}
+\caption{Entity-Relationship Diagram of the RLMS Database}
+\label{fig:erd}
+\end{figure}
+\clearpage}
+
+\subsection{Season Calendar}
+The \code{race} table connects a season to a track and stores the round number, the date and the status of the race. A season has many races, and a track can host races in many seasons.
+
+\subsection{Driver Contracts}
+Drivers and teams have a many-to-many relationship over time. The \code{contract} table resolves it and stores the role, salary and dates of each agreement.
+
+\subsection{Results and Laps}
+The \code{race_result} table resolves the many-to-many relationship between drivers and races. It also stores the team, because a driver can change teams during a season. The \code{lap} table stores one row for each lap of a driver in a race, with an optional pit-stop time.
+
+\subsection{Penalties and Bans}
+Each row in \code{penalty} refers to the race, the driver and the user who issued the decision. A penalty leads to at most one row in \code{driver_ban}, so this is the only one-to-one relationship in the diagram. The ban refers to the race that the driver must miss.
+
+\subsection{Team Expenses}
+The \code{expense} table assigns each cost to one team and one season. The cap itself is stored in \code{season}, because every team has the same limit in a given season.
+
+\subsection{Users and Audit Log}
+Accounts are stored in \code{app_user}, with an optional link to a team for team managers. Each row in \code{audit_log} can refer to the user who made the change. This link is optional because a change can also be made outside the application.
+
+\section{Normalization Proof}
+\label{ch:normalization}
+Normalization removes repeated facts, so that each fact is stored in one place and cannot contradict itself~\cite{codd}. Table~\ref{tab:norm} summarizes how the RLMS schema meets the first three normal forms. The sections after it explain each form and the one deliberate exception.
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{|P{2.4cm}|P{12.2cm}|}
+\hline
+\textbf{Normal Form} & \textbf{Details}\\
+\hline
+\textbf{1NF} & \begin{cellitems}
+\item \textbf{Single values:} Each column stores one value (e.g., \texttt{lap\_time\_ms = 81250}).
+\item \textbf{No repeating groups:} Laps are rows in \code{lap}, not a list in \code{race_result}.
+\item \textbf{Primary keys:} Every table has one (e.g., \code{race_id}, \code{driver_id} and \code{lap_no} in \code{lap}).
+\end{cellitems}\\
+\hline
+\textbf{2NF} & \begin{cellitems}
+\item \textbf{1NF satisfied:} All 14 tables meet First Normal Form.
+\item \textbf{No partial dependency:} A race time depends on both the race and the driver, while the name of the driver depends on the driver alone and stays in \code{driver}.
+\end{cellitems}\\
+\hline
+\textbf{3NF} & \begin{cellitems}
+\item \textbf{No transitive dependency:} Points depend on a position, so they are kept in \code{points_scheme} and not in \code{race_result}.
+\item \textbf{One exception:} \code{driver_ban.status} can be derived from \code{served_on}. A \texttt{CHECK} constraint keeps the two consistent.
+\end{cellitems}\\
+\hline
+\end{tabular}
+\caption{Normalization Analysis of the RLMS Database Schema}
+\label{tab:norm}
+\end{table}
+
+\subsection{First Normal Form (1NF)}
+A table is in First Normal Form when every column holds a single value and a key identifies every row. All 14 tables have a primary key and contain no lists or repeated columns.
+
+\medskip
+The \code{audit_log} table needs a short explanation, because \code{old_values} and \code{new_values} contain JSON. Each value is a copy of a changed row. It is written once, read as a whole and never searched by its contents, so the design treats it as a single value.
+
+\subsection{Second Normal Form (2NF)}
+A table is in Second Normal Form when it is in 1NF and no non-key column depends on only part of a composite key. Eleven tables have only single-column candidate keys and therefore satisfy this rule directly. The other three tables were checked individually:
+\begin{itemize}
+\item \textbf{race\_result:} Every value describes one driver in one race, so it depends on both \code{race_id} and \code{driver_id}. The team belongs here because it can differ between races.
+\item \textbf{lap:} The lap time and pit-stop time depend on the race, the driver and the lap number together.
+\item \textbf{race:} The round number, track and date each identify a race within a season. The only column outside these keys is \code{status}, which depends on the whole race.
+\end{itemize}
+
+\subsection{Third Normal Form (3NF)}
+A table is in Third Normal Form when it is in 2NF and no non-key column depends on another non-key column~\cite{silberschatz}. Storing points in \code{race_result} would break this rule through the following chain:
+\[
+(\textit{race\_id}, \textit{driver\_id}) \rightarrow \textit{final\_pos}
+\rightarrow \textit{points}
+\]
+The points value depends on the position and is therefore read from \code{points_scheme}. Table~\ref{tab:fds} lists the candidate keys of every table and the columns that each key determines.
+
+\begin{table}[H]
+\centering\footnotesize
+\begin{tabularx}{\linewidth}{lM{4.7cm}Ll}
+\toprule
+\textbf{Table} & \textbf{Candidate Keys} & \textbf{Determined Columns} & \textbf{3NF}\\
+\midrule
+season & \code{season_id}; \code{year} & start and end date, cost cap & Yes\\
+track & \code{track_id}; \code{name} & country, length, laps & Yes\\
+race & \code{race_id}; \code{season_id} with \code{round_no}, \code{track_id} or \code{race_date} & status and the other key columns & Yes\\
+points\_scheme & \code{position} & points & Yes\\
+team & \code{team_id}; \code{name} & base country, founded year & Yes\\
+driver & \code{driver_id}; \code{license_no} & name, nationality, date of birth & Yes\\
+contract & \code{contract_id} & driver, team, role, salary, dates & Yes\\
+race\_result & (\code{race_id}, \code{driver_id}) & team, qualifying, grid, laps, time, status, final position & Yes\\
+lap & (\code{race_id}, \code{driver_id}, \code{lap_no}) & lap time, pit-stop time & Yes\\
+penalty & \code{penalty_id} & race, driver, issuer, description, time, points, disqualification, issue time & Yes\\
+driver\_ban & \code{ban_id}; \code{penalty_id} & banned race, status, served time & Exception\\
+expense & \code{expense_id} & team, season, category, amount, date, description & Yes\\
+app\_user & \code{user_id}; \code{username} & password hash, role, team, creation time & Yes\\
+audit\_log & \code{log_id} & user, account, table, action, row key, values, time & Yes\\
+\bottomrule
+\end{tabularx}
+\caption{Candidate Keys and Functional Dependencies}
+\label{tab:fds}
+\end{table}
+
+Three decisions need further justification:
+\begin{itemize}
+\item \textbf{Deliberate exception:} A ban with a served time is served, and a ban without one is scheduled. The \code{status} column of \code{driver_ban} therefore repeats information. It is kept because it makes queries easier to read, and the database rejects any row in which the two columns disagree.
+\item \textbf{Stored calculated value:} The column \code{race_result.final_pos} can be calculated from race times and penalties. It depends on the full key, so it does not break 3NF. It is stored as the official result of a finalized race.
+\item \textbf{Dates and seasons:} An expense date does not determine the season, because a team can pay for a season before it starts. The season is therefore stored with each expense.
+\end{itemize}
+
+\section{Data Definition Language}
+\label{sec:ddl}
+Table~\ref{tab:ddl} summarizes the SQL constructs that turn the ERD into a MySQL schema. The database statements set one character encoding for all text, and strict SQL mode rejects invalid values instead of adjusting them silently. All tables use InnoDB, which provides transactions and foreign-key checks~\cite{mysql}.
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{|P{2.6cm}|P{4.1cm}|P{7.7cm}|}
+\hline
+\textbf{Category} & \textbf{Statements Used} & \textbf{Details}\\
+\hline
+Database & \texttt{CREATE DATABASE}, \texttt{USE} & Creates the \texttt{rlms} database with \texttt{utf8mb4} encoding; strict SQL mode is set in the server configuration\\
+\hline
+Tables & \texttt{CREATE TABLE} & 14 tables that use the InnoDB engine\\
+\hline
+Constraints & \texttt{FOREIGN KEY}, \texttt{UNIQUE}, \texttt{CHECK}, \texttt{NOT NULL}, \texttt{ENUM} & 18 foreign keys, 10 unique keys and 21 \texttt{CHECK} constraints\\
+\hline
+Indexes & \texttt{CREATE INDEX} & Three composite indexes for laps, penalties and expenses\\
+\hline
+Partitions & \texttt{PARTITION BY RANGE} & A partitioned copy of the \code{lap} table for performance tests\\
+\hline
+Views & \texttt{CREATE VIEW} & Five views for results and league rules, and six views for reports\\
+\hline
+Procedures* & \texttt{CREATE PROCEDURE} & Recording a penalty, finalizing a race and scheduling a race\\
+\hline
+Triggers* & \texttt{CREATE TRIGGER} & Contract rules, banned drivers, locks on finalized races and audit logging\\
+\hline
+Roles and grants* & \texttt{CREATE ROLE}, \texttt{CREATE USER}, \texttt{GRANT} & One account per role, with access to views and procedures only\\
+\hline
+\end{tabular}
+\caption{SQL Constructs Used in the RLMS Database Schema (* implementation milestone)}
+\label{tab:ddl}
+\end{table}
+
+The complete scripts for all tables are given in Appendix~\ref{app:tables}. The scripts for indexes, partitions and views are given in Appendix~\ref{app:views}. The scripts were run in order on an empty MySQL 8.4 server without errors, and all resulting columns match the ERD.
+
+\medskip
+The constructs marked with an asterisk belong to the implementation milestone. They are listed here because the table design already prepares for them. For example, \code{race.status} allows a trigger to recognize a finalized race, and \code{audit_log} is ready to receive rows from audit triggers.
+
+\section{Design Rationale}
+The main design decisions and their reasons are listed below:
+\begin{itemize}
+\item \textbf{Associative tables:} \code{contract} and \code{race_result} resolve the many-to-many relationships and hold the facts that belong to them, such as salary and race time.
+\item \textbf{Choice of keys:} \code{race_result} and \code{lap} use composite keys that identify a row naturally and prevent duplicates. Most other tables use short generated keys, because names can change.
+\item \textbf{Separate ban table:} Penalties are never deleted when points expire. Bans are recorded in \code{driver_ban}, so the history stays complete. The driver is found through the penalty, since storing the driver twice could create conflicting data.
+\item \textbf{Official results:} A view calculates positions until the race is finalized. The positions are then stored in \code{final_pos}, which fixes the official order.
+\item \textbf{Pit stops:} At most one pit stop is recorded per lap. A nullable column in \code{lap} is therefore sufficient, and no separate table is needed.
+\item \textbf{Expense categories:} The list is short and fixed, so it uses \texttt{ENUM}. A lookup table would be more suitable if administrators had to edit the categories.
+\end{itemize}
+
+\chapter{Implementation of Entities}
+\label{ch:physical}
+\section{Entities}
+This chapter describes the database objects that implement the ERD. The 14 entities cover five areas: the season calendar, contracts and results, penalties, finance, and user accounts with auditing. Table~\ref{tab:entities} lists each entity with its primary key and its most important columns.
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{lM{3cm}L}
+\toprule
+\textbf{Entity} & \textbf{Primary Key} & \textbf{Key Columns}\\
+\midrule
+season & \code{season_id} & year (UNIQUE), start and end date, cost cap amount\\
+track & \code{track_id} & name (UNIQUE), country, length, laps\\
+race & \code{race_id} & season, track, round number, date, status (ENUM)\\
+points\_scheme & \code{position} & points\\
+team & \code{team_id} & name (UNIQUE), base country, founded year\\
+driver & \code{driver_id} & name, nationality, date of birth, license number (UNIQUE)\\
+contract & \code{contract_id} & driver, team, role (ENUM), salary, start and end date\\
+race\_result & \code{race_id}, \code{driver_id} & team, qualifying time and position, grid position, laps, total time, status (ENUM), final position\\
+lap & \code{race_id}, \code{driver_id}, \code{lap_no} & lap time, pit-stop duration\\
+penalty & \code{penalty_id} & race, driver, issuer, description, time penalty, penalty points, disqualification, issue time\\
+driver\_ban & \code{ban_id} & penalty (UNIQUE), banned race, status (ENUM), served time\\
+expense & \code{expense_id} & team, season, category (ENUM), amount, date, description\\
+app\_user & \code{user_id} & username (UNIQUE), password hash, role (ENUM), team, creation time\\
+audit\_log & \code{log_id} & user, database account, table, action, row key, old and new values (JSON), change time\\
+\bottomrule
+\end{tabularx}
+\caption{Database Entities and Key Columns}
+\label{tab:entities}
+\end{table}
+
+\medskip
+Data types were chosen to match the meaning of each value:
+\begin{itemize}
+\item \textbf{Money:} \texttt{DECIMAL(14,2)} stores exact amounts and avoids rounding errors.
+\item \textbf{Race times:} Whole milliseconds are stored as integers, which can be added and compared directly.
+\item \textbf{Audit log key:} \texttt{BIGINT} is used because the log grows with every change.
+\end{itemize}
+
+The entities are connected by the 18 foreign keys in Table~\ref{tab:fks}. The \code{points_scheme} table has none, because it is a lookup table read by the views.
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{lLl}
+\toprule
+\textbf{Child Table} & \textbf{Foreign Key and Parent Table} & \textbf{Cardinality}\\
+\midrule
+race & \code{season_id} to season; \code{track_id} to track & 1-N each\\
+contract & \code{driver_id} to driver; \code{team_id} to team & 1-N each\\
+race\_result & \code{race_id} to race; \code{driver_id} to driver; \code{team_id} to team & 1-N each\\
+lap & \code{race_id} to race; \code{driver_id} to driver & 1-N each\\
+penalty & \code{race_id} to race; \code{driver_id} to driver; \code{issued_by} to app\_user & 1-N each\\
+driver\_ban & \code{penalty_id} to penalty & 1-1 (unique)\\
+driver\_ban & \code{banned_race_id} to race & 1-N\\
+expense & \code{team_id} to team; \code{season_id} to season & 1-N each\\
+app\_user & \code{team_id} to team & 1-N, optional\\
+audit\_log & \code{app_user_id} to app\_user & 1-N, optional\\
+\bottomrule
+\end{tabularx}
+\caption{Foreign Keys of the RLMS Database}
+\label{tab:fks}
+\end{table}
+
+\section{Constraints}
+Constraints keep invalid data out of the database, regardless of which application writes to it. Primary keys identify each row, and foreign keys prevent a row from referring to a record that does not exist. Every foreign key uses \texttt{ON DELETE RESTRICT}. MySQL does not activate triggers for rows changed by a cascade~\cite{mysql}, so a cascading delete would bypass the audit log. Table~\ref{tab:constraints} provides a summary.
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{lcL}
+\toprule
+\textbf{Constraint Type} & \textbf{Count} & \textbf{Details}\\
+\midrule
+Primary Keys & 14 & 12 single-column keys; 2 composite keys (\code{race_result}, \code{lap})\\
+Foreign Keys & 18 & All with \texttt{ON DELETE RESTRICT}; 2 are optional (\code{app_user.team_id}, \code{audit_log.app_user_id})\\
+Unique & 10 & 6 single-column keys; 3 composite keys on \code{race} for the round, track and date within a season; 1 composite key on \code{race_result} for the final position within a race\\
+CHECK & 21 & Date order, non-negative times and amounts, positive positions and lap numbers, penalty points from 0 to 12, ban status, complete data for finished drivers, and a team for each team manager\\
+NOT NULL & Multiple & Mandatory attributes in all tables\\
+DEFAULT & 8 & Creation timestamps, initial statuses and penalty values\\
+\bottomrule
+\end{tabularx}
+\caption{Database Constraint Summary}
+\label{tab:constraints}
+\end{table}
+
+Some columns stay empty by design because their value is not known at first. A final position is empty until the race is finalized, and the end date of an open-ended contract is empty. Fixed lists of values use the \texttt{ENUM} type, as shown in Table~\ref{tab:enums}.
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{lL}
+\toprule
+\textbf{Column} & \textbf{Allowed Values}\\
+\midrule
+\code{race.status} & scheduled, completed, finalized\\
+\code{contract.role} & race, reserve\\
+\code{race_result.status} & finished, dnf (did not finish), dns (did not start)\\
+\code{driver_ban.status} & scheduled, served\\
+\code{expense.category} & staff, aerodynamics, power\_unit, logistics, marketing, driver\_salary\\
+\code{app_user.role} & public, steward, manager, admin\\
+\bottomrule
+\end{tabularx}
+\caption{ENUM Columns and Their Values}
+\label{tab:enums}
+\end{table}
+
+A \texttt{CHECK} constraint can examine only one row. Rules that compare several rows, such as overlapping contracts or the limit of two race drivers, will therefore be enforced by triggers.
+
+\section{Views}
+Views hold the calculations that several parts of the application share. A new penalty or expense appears in the results immediately, because no total is stored and updated separately. Views also allow a role to read a result without access to the tables behind it.
+
+\subsection*{Results and League Rules}
+Table~\ref{tab:rviews} describes the five views that apply the league rules.
+
+\begin{table}[H]
+\centering\footnotesize
+\begin{tabularx}{\linewidth}{lLM{2.9cm}M{3.9cm}}
+\toprule
+\textbf{View} & \textbf{Purpose} & \textbf{Sources} & \textbf{Key Columns}\\
+\midrule
+\code{v_race_classification} & Order and points of each race after penalties & race\_result, penalty, points\_scheme & adjusted\_time\_ms, provisional\_pos, provisional\_points\\
+\addlinespace[1pt]
+\code{v_driver_standings} & Driver ranking per season & race\_result, race, driver, points\_scheme & total\_points, wins, standing\\
+\addlinespace[1pt]
+\code{v_constructor_standings} & Team ranking after the cost-cap deduction & race\_result, race, points\_scheme, v\_cost\_cap\_status & race\_points, points\_deduction, total\_points, wins, standing\\
+\addlinespace[1pt]
+\code{v_cost_cap_status} & Spending of each team against the cap & season, team, expense & spent, breach, points\_deduction\\
+\addlinespace[1pt]
+\code{v_driver_active_points} & Penalty points that still count & driver, penalty, driver\_ban & active\_points\\
+\bottomrule
+\end{tabularx}
+\caption{Views for Results and League Rules}
+\label{tab:rviews}
+\end{table}
+
+These views apply the following rules:
+\begin{itemize}
+\item \textbf{Race order:} Drivers are ordered by completed laps, then by race time plus time penalties. The grid position breaks a tie.
+\item \textbf{Unclassified drivers:} Drivers who did not finish, did not start or were disqualified receive no position and no points.
+\item \textbf{Standings:} Only finalized races count, based on the stored final position. The number of wins separates equal points.
+\item \textbf{Cost cap:} Marketing and driver salaries are not counted. A breach of up to 5\% is minor and costs 10 constructor points. A larger breach is material and costs 25 points.
+\end{itemize}
+
+\subsection*{Reports}
+Table~\ref{tab:reports} describes the six views that supply the reports and charts.
+
+\begin{table}[H]
+\centering\footnotesize
+\begin{tabularx}{\linewidth}{lLM{2.9cm}M{3.9cm}}
+\toprule
+\textbf{View} & \textbf{Purpose} & \textbf{Sources} & \textbf{Key Columns}\\
+\midrule
+\code{v_team_daily_expense} & Expenses per day & expense & expense\_date, total\_amount\\
+\addlinespace[1pt]
+\code{v_team_monthly_expense} & Expenses per month & expense & expense\_year, expense\_month, total\_amount\\
+\addlinespace[1pt]
+\code{v_team_annual_expense} & Expenses per calendar year & expense & expense\_year, total\_amount\\
+\addlinespace[1pt]
+\code{v_fastest_laps} & Fastest lap of each race & lap & driver\_id, lap\_no, lap\_time\_ms\\
+\addlinespace[1pt]
+\code{v_avg_pit_stop_by_team} & Pit stops per team and season & lap, race\_result, race & pit\_stops, avg\_pit\_ms\\
+\addlinespace[1pt]
+\code{v_teammate_comparison} & Teammates compared in each finalized race & race\_result, race & final\_pos\_a, final\_pos\_b, quali\_gap\_ms\\
+\bottomrule
+\end{tabularx}
+\caption{Views for Reports}
+\label{tab:reports}
+\end{table}
+
+\chapter{Performance Tuning}
+\label{ch:perf}
+Most queries in RLMS read a small part of a large table, such as the laps of one driver. This chapter describes how partitions and indexes limit the number of rows that MySQL must read. The effect will be measured in Activity~4.
+
+\section{Database Partitioning Strategy}
+The \code{lap} table is expected to be the largest table, with about 720,000 rows in the planned test dataset. MySQL does not support foreign keys on partitioned InnoDB tables~\cite{mysql}. Partitioning \code{lap} directly would therefore remove its referential integrity. RLMS keeps the original table unpartitioned and evaluates partitioning on a copy:
+\begin{itemize}
+\item \textbf{Implementation:} The copy \code{lap_part} has no foreign keys and is partitioned by \code{race_id}.
+\item \textbf{Structure:} Five partitions hold about 120 of the 600 generated races each.
+\item \textbf{Query behavior:} A query for one race reads only the partition that contains it. This was confirmed with \texttt{EXPLAIN} on the empty table.
+\item \textbf{Trade-off:} Any gain in speed must be weighed against the loss of foreign keys. For this reason, the copy is used only for measurement.
+\end{itemize}
+
+\section{Indexing Strategy}
+Indexes were designed from the queries that the system runs often. InnoDB already indexes primary, unique and foreign keys. The primary key of \code{lap} begins with \code{race_id}, so it also supports queries for all laps of one race. Table~\ref{tab:indexes} lists the three composite indexes added for other queries.
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{lM{7.6cm}L}
+\toprule
+\textbf{Index} & \textbf{Columns} & \textbf{Supported Query}\\
+\midrule
+\code{ix_lap_driver} & driver\_id, race\_id, lap\_time\_ms, pit\_duration\_ms & Laps of one driver\\
+\addlinespace[1pt]
+\code{ix_penalty_driver} & driver\_id, issued\_at, penalty\_points & Active penalty points\\
+\addlinespace[1pt]
+\code{ix_expense_team} & team\_id, season\_id, category, amount & Team spending\\
+\bottomrule
+\end{tabularx}
+\caption{Composite Indexes}
+\label{tab:indexes}
+\end{table}
+
+The column order follows the structure of the queries. Columns used to select rows come first, and the values to be read come last. MySQL can then answer the query from the index without reading the table itself. Only three indexes are added, because every index also slows down inserts.
+
+\chapter{Task Division and Plan}
+\label{ch:plan}
+The project is divided into sections with one main owner. Each member implements, documents and presents their own part, and another member reviews each deliverable. This chapter lists the responsibilities of each member, the deliverables of Activities~1 to~5 and the schedule.
+
+\section{Team Responsibilities}
+Table~\ref{tab:team} shows the role and responsibilities of each member. Everyone also contributes to testing and documentation.
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{lM{3.6cm}L}
+\toprule
+\textbf{Team Member} & \textbf{Role} & \textbf{Responsibilities}\\
+\midrule
+Le Huy Tam & Database design lead & ERD, DDL and normalization to 3NF; contract rules, penalties, bans, race finalization and result locking\\
+\addlinespace[1pt]
+Nguyen Hong Khanh & Database programming & Views and reports, seed data, calendar validation, cost cap, audit log and query tuning\\
+\addlinespace[1pt]
+Nguyen Trong Nhan & Back end and security & Proposal and requirements, Flask back end, authentication, MySQL roles and grants, Docker deployment and large test dataset\\
+\addlinespace[1pt]
+Nguyen The Minh Duc & Front end, testing and documentation & Web interface and dashboards, test plan and execution, integration of the report and slides, and live demo\\
+\bottomrule
+\end{tabularx}
+\caption{Team Responsibilities}
+\label{tab:team}
+\end{table}
+
+\section{Deliverables by Activity}
+Each activity of the project ends with a defined deliverable:
+\begin{itemize}
+\item \textbf{Activity 1, conceptual and logical design:} One PDF with the requirements, ERD, normalization to 3NF, DDL, views, indexes, partitioning strategy, sample data notes and project plan.
+\item \textbf{Activity 2, physical implementation:} A MySQL database with sample data, reporting views, procedures for penalties and race finalization, audit triggers and role permissions, connected to the Flask application.
+\item \textbf{Activity 3, verification and validation:} Test results for constraints, permissions and web workflows, including a check that only finalized races count toward the championship.
+\item \textbf{Activity 4, performance testing:} Query plans and timings before and after indexing on the same lap data, and a test of the partitioned copy.
+\item \textbf{Activity 5, final presentation:} The report, the slides and a rehearsed demo of 10 to 15 minutes, followed by questions.
+\end{itemize}
+
+\section{Project Timeline}
+Figure~\ref{fig:gantt} shows the schedule from December 13 to December 28, 2026, in Vietnam time. Black bars mark working periods, and open diamonds mark milestones.
+
+% Each column represents one day, starting on December 13.
+\begin{figure}[H]
+\centering
+\setlength{\extrarowheight}{0pt}
+\newcommand{\daycell}[1]{\makebox[17bp]{\footnotesize #1}}
+\newcommand{\workbar}[2]{%
+  \hspace*{\dimexpr17bp*(#1-13)+1bp\relax}%
+  \rule{\dimexpr17bp*(#2-#1+1)-2bp\relax}{7bp}}
+\newcommand{\milestone}[1]{%
+  \hspace*{\dimexpr17bp*(#1-13)\relax}%
+  \daycell{\large$\diamond$}}
+\renewcommand{\arraystretch}{1.65}
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}ll@{}}
+\toprule
+\textbf{Activity or milestone} &
+\makebox[272bp]{\textbf{December 2026}}\\
+& \daycell{13}\daycell{14}\daycell{15}\daycell{16}%
+  \daycell{17}\daycell{18}\daycell{19}\daycell{20}%
+  \daycell{21}\daycell{22}\daycell{23}\daycell{24}%
+  \daycell{25}\daycell{26}\daycell{27}\daycell{28}\\
+\midrule
+Team registration and topic & \milestone{13}\\
+Requirements and peer review & \workbar{14}{21}\\
+Peer review due & \milestone{18}\\
+\midrule
+\textbf{1.} Database design & \workbar{21}{22}\\
+\textbf{2.} Implementation & \workbar{22}{24}\\
+\textbf{3.} Verification and validation & \workbar{24}{25}\\
+\textbf{4.} Performance testing & \workbar{24}{25}\\
+Design PDF due and code freeze & \milestone{25}\\
+\midrule
+\textbf{5.} Demo preparation and rehearsals & \workbar{26}{27}\\
+Report and slides complete & \milestone{26}\\
+Final submission & \milestone{27}\\
+Class presentation and Q\&A & \milestone{28}\\
+\bottomrule
+\end{tabular*}
+\caption{RLMS Project Schedule for Activities 1 to 5}
+\label{fig:gantt}
+\end{figure}
+
+\subsection*{Coordination and Deadlines}
+The schedule depends on several handovers between members:
+\begin{itemize}
+\item \textbf{December 21 to 24:} Tam defines the schema while Nhan prepares the Flask application structure. Once column names and data types are agreed, Khanh loads sample data and Duc connects the web pages to the Flask routes.
+\item \textbf{December 24 to 25:} Nhan generates the large test dataset. Khanh compares \texttt{EXPLAIN} plans while Duc checks the dashboards against query results. The team fixes defects before the code freeze and submits the design document on December 25.
+\item \textbf{December 26 to 28:} The team completes the report and slides, prepares the demo script and holds the first rehearsal on December 26. The final submission follows on December 27, and the presentation takes place on December 28.
+\end{itemize}
+
+\chapter{Sample Data Loading}
+\label{ch:data}
+The database needs realistic data for both demonstration and testing. This chapter gives a preliminary description of how the data will be generated, loaded and checked.
+
+\section{Sample Data Generation}
+A Python script will generate all data with a fixed random seed, so that every run produces the same records. All names are invented, and each penalty is dated on the day of its race, so that old points expire correctly. Two separate datasets are planned:
+\begin{itemize}
+\item \textbf{Demo data:} 3 seasons, 10 tracks, 10 teams, 22 drivers and about 10 races per season. Two seasons are finalized. The current season contains races in every status and one driver with 10 penalty points, so that a ban can be demonstrated.
+\item \textbf{Performance data:} About 720,000 laps, from 25 seasons of 24 races with 20 drivers and about 60 laps each. This dataset is loaded into a separate database and is never mixed with the demo data.
+\end{itemize}
+Demo passwords are hashed with bcrypt in Python before they are written to the SQL file.
+
+\section{Load Order and Validation}
+Foreign keys require parent tables to be loaded first. The load follows this order:
+\begin{enumerate}
+\item \code{season}, \code{track}, \code{team}, \code{driver} and \code{points_scheme}
+\item \code{app_user}, \code{contract}, \code{race} and \code{expense}
+\item \code{race_result}, \code{lap} and \code{penalty}
+\item \code{driver_ban}
+\end{enumerate}
+The \code{audit_log} table is not loaded. Its triggers are installed after the sample data, so that the log starts empty. Large tables are inserted in batches inside transactions.
+
+\medskip
+The following checks are planned after each load:
+\begin{itemize}
+\item \textbf{Row counts:} The number of rows in each table matches the output of the generator.
+\item \textbf{Race entries:} Every driver in \code{lap} and \code{penalty} has a result in the same race.
+\item \textbf{Teams:} The team in each result matches the contract of the driver on the race date.
+\item \textbf{Calculations:} The standings after one race match a result calculated by hand.
+\item \textbf{Constraints:} Sample rows that break a rule are rejected.
+\end{itemize}
+
+\clearpage
+\phantomsection
+\addcontentsline{toc}{chapter}{References}
+\begin{thebibliography}{9}
+\bibitem{codd} Edgar F. Codd. A relational model of data for large shared data banks. \textit{Communications of the ACM}, 13(6):377--387, 1970.
+\bibitem{fia} F\'ed\'eration Internationale de l'Automobile. Cost cap administration. \url{https://www.fia.com/node/43973}.
+\bibitem{f1} Formula 1. The beginner's guide to F1 penalties. \href{https://www.formula1.com/en/latest/article/the-beginners-guide-to-f1-penalties.5lne3FfE8IXpGOagsmfq90}{\texttt{formula1.com}}.
+\bibitem{mysql} Oracle Corporation. \textit{MySQL 8.4 Reference Manual}. \url{https://dev.mysql.com/doc/refman/8.4/en/}.
+\bibitem{provos} Niels Provos and David Mazi\`eres. A future-adaptable password scheme. \textit{Proceedings of the USENIX Annual Technical Conference}, 1999.
+\bibitem{silberschatz} Abraham Silberschatz, Henry F. Korth, and S. Sudarshan. \textit{Database System Concepts}. McGraw-Hill, 7 edition, 2019.
+\end{thebibliography}
+
+\appendix
+\chapter{Table Definitions}
+\label{app:tables}
+This appendix contains the complete DDL script for all 14 tables, from the file \code{../../db/01_schema.sql}. The script is printed in two columns. Each column is read from top to bottom, and the statements appear in the order in which they run.
+
+\section{Seasons, Tracks, Teams and Drivers}
+\sqlcols{%
+  \sqlbox{../../db/01_schema.sql}{database}{Database}
+  \sqlbox{../../db/01_schema.sql}{season}{season}
+  \sqlbox{../../db/01_schema.sql}{track}{track}
+}{%
+  \sqlbox{../../db/01_schema.sql}{team}{team}
+  \sqlbox{../../db/01_schema.sql}{driver}{driver}
+  \sqlbox{../../db/01_schema.sql}{points}{points\_scheme}
+}
+
+\section{Races, Contracts, Results and Laps}
+\sqlcols{%
+  \sqlbox{../../db/01_schema.sql}{race}{race}
+  \sqlbox{../../db/01_schema.sql}{contract}{contract}
+}{%
+  \sqlbox{../../db/01_schema.sql}{result}{race\_result}
+  \sqlbox{../../db/01_schema.sql}{lap}{lap}
+}
+
+\section{User Accounts and Audit Log}
+\sqlcols{%
+  \sqlbox{../../db/01_schema.sql}{user}{app\_user}
+}{%
+  \sqlbox{../../db/01_schema.sql}{audit}{audit\_log}
+}
+
+\section{Penalties, Bans and Expenses}
+\sqlcols{%
+  \sqlbox{../../db/01_schema.sql}{penalty}{penalty}
+}{%
+  \sqlbox{../../db/01_schema.sql}{ban}{driver\_ban}
+  \sqlbox{../../db/01_schema.sql}{expense}{expense}
+}
+
+\chapter{Indexes and Views}
+\label{app:views}
+This appendix contains two scripts. The file \code{../../db/02_indexes.sql} creates the indexes and the partitioned table, and \code{../../db/03_views.sql} creates the views.
+
+\section{Indexes and Partitioned Table}
+\sqlcols{%
+  \sqlbox{../../db/02_indexes.sql}{indexes}{Composite indexes}
+}{%
+  \sqlbox{../../db/02_indexes.sql}{partition}{lap\_part}
+}
+
+\section{Views for Results and League Rules}
+\sqlcols{%
+  \sqlbox{../../db/03_views.sql}{classification}{v\_race\_classification}
+}{%
+  \sqlbox{../../db/03_views.sql}{drivers}{v\_driver\_standings}
+  \sqlbox{../../db/03_views.sql}{costcap}{v\_cost\_cap\_status}
+}
+
+\sqlcols{%
+  \sqlbox{../../db/03_views.sql}{constructors}{v\_constructor\_standings}
+}{%
+  \sqlbox{../../db/03_views.sql}{active}{v\_driver\_active\_points}
+}
+
+\section{Views for Reports}
+\sqlcols{%
+  \sqlbox{../../db/03_views.sql}{daily}{v\_team\_daily\_expense}
+  \sqlbox{../../db/03_views.sql}{monthly}{v\_team\_monthly\_expense}
+  \sqlbox{../../db/03_views.sql}{annual}{v\_team\_annual\_expense}
+  \sqlbox{../../db/03_views.sql}{fastest}{v\_fastest\_laps}
+}{%
+  \sqlbox{../../db/03_views.sql}{pitstops}{v\_avg\_pit\_stop\_by\_team}
+  \sqlbox{../../db/03_views.sql}{teammates}{v\_teammate\_comparison}
+}
+
+\end{document}
