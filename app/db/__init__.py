@@ -1,7 +1,7 @@
 # Database access: one MySQL account per role, prepared statements only
 import os
 
-from flask import g
+from flask import abort, g
 import mysql.connector
 
 
@@ -20,6 +20,9 @@ def connect(account):
 
 # prepared=True sends the statement and the values to MySQL separately
 def run(connection, statement, *values):
+	# An ID above the BIGINT limit cannot exist and cannot be sent to MySQL
+	if any(isinstance(value, int) and value.bit_length() > 63 for value in values):
+		abort(404)
 	cursor = connection.cursor(prepared=True, dictionary=True)
 	try:
 		cursor.execute(statement, values)
