@@ -1,176 +1,218 @@
-# Racing League Management System - RLMS
+# Racing League Management System (RLMS)
 
-COMP3030 Databases and Database Systems - Final Group Project - Group: maxVinStappen
+RLMS is a web application that manages a racing championship inspired by Formula 1. The league rules are enforced inside the MySQL database, so they hold for every change, not only for changes made through the website.
 
-## Run the system
+COMP3030 Databases and Database Systems, Final Group Project, VinUniversity. Group maxVinStappen.
 
-Needs Docker with Compose. Commands run in the repository folder.
+![Championship standings page](docs/evidence/khanh/standings.png)
 
-1. Copy `.env.example` to `.env` and give every line a value. The command in that file fills it with random values.
-2. `docker compose up --build`
-3. In a second terminal, create the first administrator: `docker compose exec web flask create-user yourname admin`
-4. Open <http://localhost:5000/login>
+> All data is generated. It does not describe any real team or driver.
 
-To rebuild the database from the scripts, run `docker compose down -v` (this deletes all data in it) and start again.
+## Table of Contents
 
----
+1. [About](#about)
+2. [Features](#features)
+3. [Tech Stack](#tech-stack)
+4. [Architecture](#architecture)
+5. [Project Structure](#project-structure)
+6. [Getting Started](#getting-started)
+7. [Configuration](#configuration)
+8. [Security](#security)
+9. [Contribution Guidelines](#contribution-guidelines)
+10. [What's Next](#whats-next)
+11. [License](#license)
+12. [Acknowledgements](#acknowledgements)
+13. [Authors](#authors)
 
-## 1. Brief Description
+## About
 
-Our Racing League Management System (RLMS) is a database-driven web application for managing and inspecting the data of a racing championship inspired by Formula 1. It records seasons, tracks, races, teams, drivers, driver contracts, qualifying and race results, laps and pit stops, penalties and team expenses. League rules are enforced inside the database with constraints, views, stored procedures and triggers, and different user roles get different access to the data.
+A racing league depends on rules that affect each other. A penalty changes the finishing order, the order changes championship points, repeated penalties lead to race bans, and team spending is limited by a cost cap. Applied by hand, one correction requires changes in several places, and it is hard to see who made them.
 
-> All data used in the database and the system are generated and do not represent any real teams or drivers. This is a generic system developed from our own requirements and does not reflect any real internal system.
+RLMS keeps these records consistent. The project has three objectives:
 
-### Motivation
+- Enforce the league rules in the database itself.
+- Show each user only the data that the role of the user needs.
+- Provide a system that anyone can rebuild and inspect on one computer.
 
-Racing leagues depend on rules that depend on each other: a post-race penalty changes finishing positions, positions change championship points, repeated infringements lead to race bans, and team spending is limited by a cost cap. The domain is a good fit for database coursework because these rules are truly relational: temporal constraints (contracts must not overlap), derived data that must stay consistent (classification after penalties), finality (results that must stop changing) and role-restricted data (finances visible only to the owning team). We want to show that a database-first design can enforce these rules itself, and provide a reproducible, inspectable system for studying them.
+## Features
 
-### Problems it solves
+- **Calendar and results:** season calendar, race results, fastest laps and championship standings, open to everyone.
+- **Penalties and bans:** time penalties, penalty points and disqualifications. A driver who reaches 12 points within 12 months is banned from the next race.
+- **Race finalization:** final positions are saved, and the results and penalties of the race are locked.
+- **Contracts:** overlapping contracts and a third race driver in one team are rejected.
+- **Cost cap:** team spending is compared with the season cap, and a breach costs constructor points.
+- **Team overview:** a manager sees the laps, contracts and expenses of their own team.
+- **Administration:** records can be searched, added, edited and deleted.
+- **Audit log:** changes to results, penalties, contracts, expenses and users are recorded and cannot be edited.
 
-- **Problem 1 - Race results change after penalties are recorded.** Drivers' finishing times and positions can be affected by post-race penalties and disqualification by stewards ([Formula 1](https://www.formula1.com/en/latest/article/the-beginners-guide-to-f1-penalties.5lne3FfE8IXpGOagsmfq90)). Positions must always reflect the latest decisions, and final results must stop changing.
+## Tech Stack
 
-  **Solution:** raw race times and penalties are stored in tables, and the view `v_race_classification` uses window functions to calculate provisional positions and points, so every new penalty is reflected immediately. When stewards finalize a race, the stored procedure `sp_finalize_race` writes the final positions into `race_result` in one transaction and sets `race.status = 'finalized'`. Triggers then reject any change to that race's results and penalties.
+| Layer | Tools |
+|---|---|
+| Database | MySQL 8.4 (InnoDB) |
+| Back end | Python 3.12, Flask 3, Gunicorn, MySQL Connector, bcrypt, Flask-WTF |
+| Front end | Jinja templates, Bootstrap 5.3, Chart.js 4, all stored locally |
+| Deployment | Docker Compose |
+| Documents | Markdown, built to PDF with `tools/md2pdf.py` |
 
-  **Assumption:** after finalization nothing can be changed. In real life, appeals can change results even after they are finalized. We do not model appeals.
+## Architecture
 
-- **Problem 2 - No automated check for overlapping driver contracts.** A driver cannot have more than one team contract at a time, and a SQL `CHECK` constraint cannot enforce this because it only sees one row.
+![Architecture of RLMS](docs/report/figures/architecture.svg)
 
-  **Solution:** `BEFORE INSERT` and `BEFORE UPDATE` triggers on `contract` compare the new date range (open-ended contracts allowed) with the driver's existing contracts, and also reject a third race driver for a team in the same period.
+The browser talks to a Flask application, which runs in one container. MySQL runs in a second container. There are no external services.
 
-- **Problem 3 - Penalty points, race bans and expiry must be updated automatically.** A driver who reaches 12 penalty points within 12 months is banned from the next race, and the points are removed after the ban ([Formula 1](https://www.formula1.com/en/latest/article/the-beginners-guide-to-f1-penalties.5lne3FfE8IXpGOagsmfq90)). Penalty points also expire after 12 months.
+- **One account per role.** The application connects to MySQL with the account that matches the role of the signed-in user.
+- **Rules in the database.** Views calculate classifications, standings and cost-cap status. Stored procedures schedule races, record penalties and finalize races. Triggers reject changes that break a rule.
+- **Data model.** The schema has 14 tables in third normal form.
 
-  **Solution:** MySQL triggers cannot modify the table that fired them, so penalties go through the stored procedure `sp_record_penalty`, which runs in one transaction. It inserts the penalty, sums the driver's active points (last 12 months, issued after their last served ban), and creates a `driver_ban` row for the next race when the total reaches 12. Penalty rows are never deleted: when the banned race is finalized, the ban is marked as served (`served_on`), and only penalties issued after that date count. A trigger on `race_result` rejects a banned driver in the banned race.
+![Entity-relationship diagram](docs/report/figures/erd.svg)
 
-  **Assumption:** after a race ban, all penalty points are cleared. In the real rules, only 12 points are deducted.
+The full design is described in the [report source](docs/markdown/final-report.md).
 
-- **Problem 4 - Sensitive data and changes are not controlled.** Contracts, finance records and penalty decisions must be visible only to specific roles, passwords must be protected, and every change to sensitive data must be traceable to a user.
+## Project Structure
 
-  **Solution:** MySQL roles with `GRANT` on views and stored procedures only, row-level filtering for team managers, passwords hashed with bcrypt in Python, prepared statements everywhere, and an immutable `audit_log` filled by triggers. Because a trigger only sees the shared MySQL account (`CURRENT_USER()`), Flask sets the session variable `@app_user_id` on the connection before each write and resets it afterwards. Critical procedures also record the acting user directly (for example `penalty.issued_by`).
+```text
+app/                 Flask application
+  auth/              login, sessions, role checks
+  db/                database connections
+  routes/            pages for each role
+  static/, templates/
+db/                  SQL scripts, run in number order (01 to 08)
+  demo/              demo reset and demo steps
+  perf/              large dataset and query tuning
+  generate_seed.py   writes the demo data, 06_seed.sql
+tests/               one folder of checks per member
+docs/
+  markdown/          report sources
+  evidence/          screenshots and test output
+tools/               PDF builder
+docker-compose.yml   starts the whole system
+.env.example         settings to copy into .env
+```
 
-- **Problem 5 - Finance is disconnected from the racing rules.** Expenses are stored, but they do not influence the competition.
+## Getting Started
 
-  **Solution:** a season **cost cap**. The view `v_cost_cap_status` totals each team's cap-eligible spending per season (marketing and driver salaries excluded) and compares it with `season.cost_cap_amount`. Teams over the cap are flagged as a *minor* (up to 5 % over) or *material* (more than 5 % over) breach, and the matching constructors' points deduction is applied in the constructor standings view ([FIA Cost Cap Administration](https://www.fia.com/node/43973)). Cap amounts and deductions are fictional values inspired by the FIA categories.
+**You need:** [Docker Desktop](https://www.docker.com/products/docker-desktop/) or Docker with Compose, Git, and Python 3 for the setup commands.
 
-**Goal:** design and implement a relational database and web interface that keeps these records consistent, automates the dependent calculations, and restricts each role to the data it needs.
+1. **Get the code.**
+   ```bash
+   git clone https://github.com/tamhuylelht-coder/VinUni-database-project-maxVinStappen.git
+   cd VinUni-database-project-maxVinStappen
+   ```
+2. **Create the settings file** with random passwords.
+   ```bash
+   python -c "import re,secrets;t=open('.env.example').read();open('.env','x').write(re.sub(r'(?m)=$',lambda m:'='+secrets.token_hex(24),t))"
+   ```
+3. **Set the password of the demo accounts** (optional). The accounts in the repository use a password that is not published. To choose your own, run this before the first start.
 
----
+   PowerShell:
+   ```powershell
+   pip install bcrypt==5.1.0
+   $env:DEMO_PASSWORD = "your-demo-password"
+   python db/generate_seed.py
+   ```
+   Bash:
+   ```bash
+   pip install bcrypt==5.1.0
+   DEMO_PASSWORD="your-demo-password" python db/generate_seed.py
+   ```
+4. **Start the system.**
+   ```bash
+   docker compose up --build
+   ```
+5. **Sign in** at <http://localhost:5000/login>.
 
-## 2. Functional & Non-functional Requirements
+| Account from the demo data | Role |
+|---|---|
+| `admin` | Admin |
+| `steward` | Steward |
+| `manager_cobalt`, `manager_ember` | Team manager |
+| `public` | Public |
 
-### Functional requirements
+If you skipped step 3, create your own administrator in a second terminal. Use a name other than `admin`.
 
-| ID | Requirement | Main MySQL feature |
-|----|-------------|--------------------|
-| FR1 | Manage entities (add, edit, delete, search, filter, sort) for seasons, tracks, races, teams, drivers, contracts, expenses and users, using parameterised SQL. | Constraints, indexes |
-| FR2 | Record qualifying and race results for each driver. Provisional positions and points are calculated automatically from race times, time penalties, disqualifications and the points scheme. Driver and constructor standings are calculated from finalized results. | Views, window functions |
-| FR3 | Admin schedules races for a season. Two races on the same date, the same track twice, or a duplicate round number in one season are rejected with a readable message. | `UNIQUE` constraints, validation procedure |
-| FR4 | Admin records driver contracts. Overlapping contracts for one driver, and more than two race drivers for one team at the same time, are rejected. Open-ended contracts are allowed. | Triggers, `CHECK` constraints |
-| FR5 | Stewards record penalties (time penalty, penalty points, disqualification). A driver reaching 12 active penalty points within 12 months is banned from the next race, and their points are cleared once the ban is served. Banned drivers cannot be entered in the banned race. | Stored procedure, transaction, triggers, view |
-| FR6 | Stewards finalize a race. Final positions are saved (points are derived from them and the points scheme), the race's bans are marked as served, and the race's results and penalties are locked against further changes. | Stored procedure, transaction, lock triggers |
-| FR7 | Season cost cap: teams exceeding the cap are flagged (minor / material) and a constructors' points deduction is applied in the standings. | Views, `GROUP BY`, `CASE` |
-| FR8 | Reports: daily, monthly and annual team expenses; driver and constructor standings; fastest laps per race; average pit-stop time per team; teammate comparison. | `GROUP BY`, window functions, views |
-| FR9 | User authentication with role-based access control. Every change to results, penalties, contracts, expenses and users is written to an immutable audit log together with the application user. | Roles and `GRANT`, audit triggers, session variable |
-| FR10 | Web dashboard with charts for standings, expenses against the cap, and performance statistics. | Views feeding the UI |
+```bash
+docker compose exec web flask create-user yourname admin
+```
 
-### Non-functional requirements
+**Start again from an empty database.** This deletes all data in it.
 
-- **Access and security:** separate MySQL accounts per role with `GRANT` on views and procedures; passwords are **hashed with bcrypt in Python** (hashing is one-way and is not encryption), so plaintext passwords never reach MySQL or its query logs; prepared statements everywhere to prevent SQL injection; secrets in a `.env` file that is never committed.
-- **Data integrity:** schema normalized to 3NF, with one deliberate exception (`driver_ban.status` can be derived from `served_on`, and a `CHECK` constraint keeps the two consistent); `race_result.final_pos` is a stored calculated value that does not break 3NF, and `audit_log` stores each changed row as one JSON value that is never searched by its contents; primary and foreign keys on every table (`ON DELETE RESTRICT`); `NOT NULL`, `CHECK` and `UNIQUE` constraints; transactions for multi-step updates.
-- **Performance:** composite indexes on the measured slow queries; `EXPLAIN` / `EXPLAIN ANALYZE` plans and timings recorded before and after optimization on generated data of at least several hundred thousand `lap` rows. Partitioning is evaluated on a copy of the `lap` table, because MySQL cannot partition InnoDB tables that have foreign keys; the trade-off is documented.
-- **Auditability:** fixed and immutable audit log of changes to sensitive tables; the log cannot be updated or deleted by any application account.
-- **Usability:** responsive web interface with filtering, sorting and clear error messages (database rule messages are shown to the user).
-- **Reproducibility:** schema, sample data, tests and seed scripts are in the repository, and the whole system starts with `docker compose up` on a clean machine.
+```bash
+docker compose down -v
+docker compose up --build
+```
 
-### User roles and access
+**Restore the demo data** without rebuilding: see [db/demo/](db/demo/README.md).
 
-Access is enforced by MySQL accounts with `GRANT` on views and procedures, plus an application-level role stored in `app_user`. MySQL has no built-in row-level security, so "own team only" access is enforced by server-side queries that use the `team_id` from the user's login session (for example, the manager of Team A cannot see the expenses or contracts of Team B).
+## Configuration
 
-| Data | Public user | Steward | Team manager | Admin |
-|------|:-----------:|:-------:|:------------:|:-----:|
-| Results, standings, calendar | Yes | Yes | Yes | Yes |
-| Public performance statistics | Yes | Yes | Yes | Yes |
-| Detailed performance (laps, pit stops) | - | All teams | Own team | Yes |
-| Penalties and bans | Final penalties only | Create until the race is finalized | View own team | Yes |
-| Contracts and expenses | - | - | Own team | Yes |
-| Cost-cap status | - | All teams (read) | Own team | Yes |
-| Users, roles, audit log | - | - | - | Yes |
+All settings are read from `.env`. Docker Compose stops with a message if a required value is missing.
 
----
+| Variable | Purpose |
+|---|---|
+| `SECRET_KEY` | signs the session cookies |
+| `MYSQL_ROOT_PASSWORD` | MySQL root account, used to create the database |
+| `RLMS_AUTH_PASSWORD` | account used for login |
+| `RLMS_PUBLIC_PASSWORD`, `RLMS_STEWARD_PASSWORD`, `RLMS_MANAGER_PASSWORD`, `RLMS_ADMIN_PASSWORD` | one account for each role |
+| `WEB_PORT` | port of the website, 5000 by default |
 
-## 3. Planned Core Entities
+Account passwords need at least 12 letters, digits, `-` or `_`. MySQL reads the settings only when it creates the database, so after a password change run `docker compose down -v` first.
 
-Preliminary outline (14 entities); to be finalized in the design document (ERD, DDL, indexes).
+The database port is not published to the computer, and no external API is used.
 
-| Entity | Key attributes (preliminary) | Expected relationships |
-|--------|------------------------------|------------------------|
-| Season | season_id, year, start_date, end_date, cost_cap_amount | 1-N Race, 1-N Expense |
-| Track | track_id, name, country, length_km, laps | 1-N Race |
-| Race | race_id, season_id, track_id, round_no, race_date, status (scheduled / completed / finalized) | N-1 Season, Track; 1-N Race Result, Lap, Penalty |
-| Points Scheme | position, points | Lookup used by the classification view |
-| Team | team_id, name, base_country, founded_year | N-M Driver via Contract; 1-N Expense |
-| Driver | driver_id, name, nationality, date_of_birth, license_no | N-M Team via Contract; N-M Race via Race Result |
-| Contract | contract_id, driver_id, team_id, role (race / reserve), salary, start_date, end_date | Associative entity Driver-Team |
-| Race Result | race_id, driver_id, team_id, quali_time_ms, quali_pos, grid_pos, laps_completed, total_time_ms, status (finished / dnf / dns), final_pos | Associative entity Driver-Race; `final_pos` filled by `sp_finalize_race`; points derived from `final_pos` and Points Scheme |
-| Lap | race_id, driver_id, lap_no, lap_time_ms, pit_duration_ms | N-1 Race, Driver (weak entity) |
-| Penalty | penalty_id, race_id, driver_id, issued_by, description, time_penalty_s, penalty_points, is_dsq, issued_at | N-1 Race, Driver, App User |
-| Driver Ban | ban_id, penalty_id (unique), banned_race_id, status (scheduled / served), served_on | N-1 Penalty, Race (driver reached through Penalty) |
-| Expense | expense_id, team_id, season_id, category, amount, expense_date, description | N-1 Team, Season |
-| App User | user_id, username, password_hash, role, team_id, created_at | Optional N-1 Team |
-| Audit Log | log_id, app_user_id, db_account, table_name, action, row_pk, old_values, new_values, changed_at | Optional N-1 App User; written by triggers |
+## Security
 
-![ER diagram of the RLMS database](figures/ER%20Final%20Project%20Database.svg)
+**Protections in place**
 
-**Main views and procedures:** `v_race_classification`, `v_driver_standings`, `v_constructor_standings`, `v_cost_cap_status`, `v_driver_active_points`, `sp_record_penalty`, `sp_finalize_race`.
+- Passwords are stored as salted bcrypt hashes.
+- Sessions are signed and end after 30 minutes without activity. Every form has a CSRF token.
+- Pages check the role, and each role has its own MySQL account with limited rights.
+- Values reach MySQL only through prepared statements.
+- No application account can change or delete the audit log.
 
----
+**Rules for contributors**
 
-## 4. Tech Stack
+- Never commit `.env`, passwords or keys.
+- Send values to MySQL as parameters. Never build SQL from user input.
+- Give a new page a role check, and give its MySQL account only the rights it needs.
+- Keep the CSRF token in every form, and do not use `|safe` on data from the database.
 
-| Layer | Choice | Notes |
-|-------|--------|-------|
-| Database | MySQL 8.4 LTS (InnoDB) | MySQL Workbench for the ERD and queries; scripts in the repository are the source of truth |
-| Back end | Python 3.12, Flask 3.x | Parameterised queries through the MySQL connector, bcrypt for passwords, CSRF protection |
-| Front end | HTML, CSS, JavaScript, Bootstrap 5.3, Chart.js 4.x | Dashboards and CRUD pages; libraries stored locally so the demo works offline |
-| Deployment | Docker Compose (MySQL + Flask/gunicorn) | One-command start from a clean machine |
-| Version control | GitHub (public repository) | Branch per deliverable, pull-request review |
-| Testing | SQL test scripts, pytest, manual test matrix | Constraint, trigger and role-permission tests |
+**Known limits:** the website uses HTTP and is meant for one computer. Team managers are separated by the application, because MySQL has no row-level security. The steward account could set a race to finalized without the procedure, although the website never does.
 
----
+## Contribution Guidelines
 
-## 5. Team Members and Roles
+1. Create a branch named `yourname/task`.
+2. Make your change. Indent with tabs, and start a block of code with a short comment.
+3. Run the checks that cover your change. The commands are in [tests/khanh/](tests/khanh/README.md). Some of them reset the demo data.
+4. Open a pull request. Another member reviews it before it is merged into `main`.
 
-Tam and Khanh design the schema and views. Duc and Nhan build the procedures, triggers and web application on that design. Khanh and Tam also prepare the data, tune the queries, test the system, write the report and slides, and give the live demo.
+Report a problem through [GitHub Issues](https://github.com/tamhuylelht-coder/VinUni-database-project-maxVinStappen/issues).
 
-| Member | Primary role | Sections owned |
-|--------|--------------|----------------|
-| Le Huy Tam | Database design, testing and slides | ERD, DDL and normalization to 3NF; test plan and execution, slides, live demo and half of the report |
-| Nguyen Hong Khanh | Data, performance and report | Views and reports, seed data and large synthetic dataset, query tuning and load testing, live demo and half of the report |
-| Nguyen Trong Nhan | Back end and security | Proposal and requirements, Flask back end, authentication, MySQL roles and grants and Docker deployment |
-| Nguyen The Minh Duc | Procedures, triggers and front end | Procedures and triggers for contracts, penalties, bans, finalization, locking, calendar, cost cap and audit log; web interface and dashboards |
+## What's Next
 
-Duc and Nhan hand over notes and code excerpts for the report, and everyone supports the others when needed.
+- Finalize races only through the stored procedure.
+- Serve the website over HTTPS with secure cookies.
+- Record changes to more tables in the audit log.
+- Support appeals that reopen a finalized race.
 
----
+## License
 
-## 6. Project Timeline
+The code is released under the [MIT License](LICENSE). Bootstrap and Chart.js keep their own licenses in [app/static/vendor/](app/static/vendor/). The fonts used by the PDF builder are covered by the [GUST Font License](tools/fonts/NOTICE.md).
 
-| Date (2026 unless noted) | Milestone | Planned activities |
-|-------------|-----------|--------------------|
-| Dec 13 | Team registration and topic selection | Propose ideas, create the GitHub repository, add collaborators, submit README and link |
-| Dec 14-21 | Requirements and peer review | Finalize requirements, review other teams' proposals, resolve the feedback issue, publish proposal v2 |
-| Dec 21-22 | Design | Simplify the schema (v3), ERD, 3NF normalization, DDL scripts, indexes, Flask skeleton |
-| Dec 22-24 | Implementation | Seed data, views, procedures, triggers, audit log, roles and grants, web pages |
-| Dec 24-25 | Testing and tuning | Constraint and role tests, large generated dataset, `EXPLAIN` before/after, dashboards, bug fixes; code freeze Dec 25 |
-| Dec 26 | Report and slides | Report (PDF) and slides (PDF) complete, demo script, first rehearsal |
-| Dec 27 | Final submission | Last rehearsals, submission of report, slides and documented code on GitHub (tag `v1.0`) |
-| Jan 11-15, 2027 (date not fixed) | Final presentation | 10-15 minute demo: CRUD, reports, admin functions; Q&A |
+## Acknowledgements
 
----
+- Dr. Le Duy Dung, course supervisor.
+- Nguyen Xuan Tung and Nguyen Thi Ha Lan, teaching assistants.
+- MySQL, Flask, Bootstrap, Chart.js and bcrypt.
+- League rules were inspired by [Formula 1 penalty points](https://www.formula1.com/en/latest/article/the-beginners-guide-to-f1-penalties.5lne3FfE8IXpGOagsmfq90) and the [FIA cost cap](https://www.fia.com/node/43973).
 
-## References
+## Authors
 
-- ESPN. "How do F1 penalties work?" espn.com/racing/story/_/id/45508089
-- Formula 1. "The beginner's guide to F1 penalties." formula1.com/en/latest/article/the-beginners-guide-to-f1-penalties.5lne3FfE8IXpGOagsmfq90
-- FIA. Cost Cap Administration. fia.com/node/43973
-- Motorsport Magazine. "What is Formula 1's cost cap?" motorsportmagazine.com
-- Racing League Tools (overtake.gg/downloads/racing-league-tools.71004); Racey (g2.com/sellers/racey)
+| Member | Main work |
+|---|---|
+| Le Huy Tam | database design, testing and slides |
+| Nguyen Hong Khanh | data, performance and report |
+| Nguyen Trong Nhan | back end, security and deployment |
+| Nguyen The Minh Duc | procedures, triggers and web pages |
+
+For questions or collaboration, open a [GitHub issue](https://github.com/tamhuylelht-coder/VinUni-database-project-maxVinStappen/issues).
