@@ -1,0 +1,311 @@
+// RLMS Entity-Relationship Diagram: 14 tables, 18 foreign keys.
+// Matches db/01_schema.sql.
+//
+// To get the A4 landscape layout on https://dbdiagram.io:
+//   1. Paste this whole file into the editor.
+//   2. Click "Auto arrange" in the bottom toolbar, choose "Compact"
+//      and confirm.
+//
+// Compact fills four columns, left to right, in the order of the tables
+// below. Keep this order, or the page layout changes:
+//   track          race      race_result   penalty
+//   lap            driver    contract      driver_ban
+//   expense        team      app_user      audit_log
+//   points_scheme  season
+//
+// Relationship signs:  >  many-to-one   >?  many-to-one, optional
+//                      -  one-to-one (parent table first)
+
+Project RLMS {
+  database_type: 'MySQL'
+}
+
+// ---------- Enums ----------
+
+Enum race_status {
+  scheduled
+  completed
+  finalized
+}
+
+Enum contract_role {
+  race
+  reserve
+}
+
+Enum race_result_status {
+  finished
+  dnf
+  dns
+}
+
+Enum app_user_role {
+  public
+  steward
+  manager
+  admin
+}
+
+Enum driver_ban_status {
+  scheduled
+  served
+}
+
+Enum expense_category {
+  staff
+  aerodynamics
+  power_unit
+  logistics
+  marketing
+  driver_salary
+}
+
+// ---------- Tables ----------
+
+Table track {
+  track_id int [pk, increment, not null]
+  name varchar(32) [not null, unique]
+  country varchar(32) [not null]
+  length_km decimal(5,3) [not null]
+  laps smallint [not null]
+
+  checks {
+    `length_km > 0` [name: 'ck_track_length']
+    `laps > 0` [name: 'ck_track_laps']
+  }
+}
+
+Table race {
+  race_id int [pk, increment, not null]
+  season_id int [not null]
+  track_id int [not null]
+  round_no smallint [not null]
+  race_date date [not null]
+  status race_status [not null, default: 'scheduled']
+
+  indexes {
+    (season_id, round_no) [unique, name: 'uq_race_round']
+    (season_id, track_id) [unique, name: 'uq_race_track']
+    (season_id, race_date) [unique, name: 'uq_race_date']
+  }
+
+  checks {
+    `round_no > 0` [name: 'ck_race_round']
+  }
+}
+
+Table race_result {
+  race_id int [not null]
+  driver_id int [not null]
+  team_id int [not null]
+  quali_time_ms int [null]
+  quali_pos smallint [null]
+  grid_pos smallint [null]
+  laps_completed smallint [null]
+  total_time_ms int [null]
+  status race_result_status [not null]
+  final_pos smallint [null, note: 'filled when the race is finalized']
+
+  indexes {
+    (race_id, driver_id) [pk]
+    (race_id, final_pos) [unique, name: 'uq_result_final']
+  }
+
+  checks {
+    `quali_time_ms >= 0 AND total_time_ms >= 0` [name: 'ck_result_times']
+    `laps_completed >= 0` [name: 'ck_result_laps']
+    `quali_pos > 0 AND grid_pos > 0 AND final_pos > 0` [name: 'ck_result_pos']
+    `status <> 'finished' OR (total_time_ms IS NOT NULL AND laps_completed IS NOT NULL)` [name: 'ck_result_finished']
+    `final_pos IS NULL OR status = 'finished'` [name: 'ck_result_classified']
+  }
+}
+
+Table penalty {
+  penalty_id int [pk, increment, not null]
+  race_id int [not null]
+  driver_id int [not null]
+  issued_by int [not null]
+  description varchar(255) [null]
+  time_penalty_s smallint [not null, default: 0]
+  penalty_points tinyint [not null, default: 0]
+  is_dsq boolean [not null, default: false]
+  issued_at datetime [not null, default: `CURRENT_TIMESTAMP`]
+
+  checks {
+    `time_penalty_s >= 0` [name: 'ck_penalty_time']
+    `penalty_points BETWEEN 0 AND 12` [name: 'ck_penalty_points']
+  }
+}
+
+Table lap {
+  race_id int [not null]
+  driver_id int [not null]
+  lap_no smallint [not null]
+  lap_time_ms int [not null]
+  pit_duration_ms int [null, note: 'NULL = no pit stop on this lap']
+
+  indexes {
+    (race_id, driver_id, lap_no) [pk]
+  }
+
+  checks {
+    `lap_no > 0` [name: 'ck_lap_no']
+    `lap_time_ms >= 0 AND pit_duration_ms >= 0` [name: 'ck_lap_times']
+  }
+}
+
+Table driver {
+  driver_id int [pk, increment, not null]
+  name varchar(32) [not null]
+  nationality varchar(32) [not null]
+  date_of_birth date [not null]
+  license_no varchar(32) [not null, unique]
+}
+
+Table contract {
+  contract_id int [pk, increment, not null]
+  driver_id int [not null]
+  team_id int [not null]
+  role contract_role [not null]
+  salary decimal(14,2) [null]
+  start_date date [not null]
+  end_date date [null, note: 'NULL = open-ended contract']
+
+  checks {
+    `end_date IS NULL OR end_date >= start_date` [name: 'ck_contract_dates']
+    `salary >= 0` [name: 'ck_contract_salary']
+  }
+}
+
+Table driver_ban {
+  ban_id int [pk, increment, not null]
+  penalty_id int [not null, unique]
+  banned_race_id int [not null]
+  status driver_ban_status [not null, default: 'scheduled']
+  served_on datetime [null]
+
+  checks {
+    `(status = 'served') = (served_on IS NOT NULL)` [name: 'ck_ban_served']
+  }
+}
+
+Table expense {
+  expense_id int [pk, increment, not null]
+  team_id int [not null]
+  season_id int [not null]
+  category expense_category [not null]
+  amount decimal(14,2) [not null]
+  expense_date date [not null]
+  description varchar(255) [null]
+
+  checks {
+    `amount >= 0` [name: 'ck_expense_amount']
+  }
+}
+
+Table team {
+  team_id int [pk, increment, not null]
+  name varchar(32) [not null, unique]
+  base_country varchar(32) [not null]
+  founded_year smallint [null]
+}
+
+Table app_user {
+  user_id int [pk, increment, not null]
+  username varchar(32) [not null, unique]
+  password_hash varchar(128) [not null, note: 'bcrypt hash computed in Python']
+  role app_user_role [not null]
+  team_id int [null, note: 'set for team managers only']
+  created_at datetime [not null, default: `CURRENT_TIMESTAMP`]
+
+  checks {
+    `(role = 'manager') = (team_id IS NOT NULL)` [name: 'ck_user_team']
+  }
+}
+
+Table audit_log {
+  log_id bigint [pk, increment, not null]
+  app_user_id int [null, note: 'NULL = change made outside the application']
+  db_account varchar(128) [not null]
+  table_name varchar(32) [not null]
+  action varchar(32) [not null]
+  row_pk varchar(128) [not null]
+  old_values json [null]
+  new_values json [null]
+  changed_at datetime [not null, default: `CURRENT_TIMESTAMP`]
+}
+
+Table points_scheme {
+  position smallint [pk, not null]
+  points smallint [not null]
+
+  checks {
+    `position > 0` [name: 'ck_scheme_position']
+    `points >= 0` [name: 'ck_scheme_points']
+  }
+}
+
+Table season {
+  season_id int [pk, increment, not null]
+  year smallint [not null, unique]
+  start_date date [not null]
+  end_date date [not null]
+  cost_cap_amount decimal(14,2) [not null]
+
+  checks {
+    `end_date >= start_date` [name: 'ck_season_dates']
+    `cost_cap_amount >= 0` [name: 'ck_season_cap']
+  }
+}
+
+// ---------- Relationships ----------
+
+Ref fk_race_season: race.season_id > season.season_id [delete: restrict]
+Ref fk_race_track: race.track_id > track.track_id [delete: restrict]
+Ref fk_contract_driver: contract.driver_id > driver.driver_id [delete: restrict]
+Ref fk_contract_team: contract.team_id > team.team_id [delete: restrict]
+Ref fk_result_race: race_result.race_id > race.race_id [delete: restrict]
+Ref fk_result_driver: race_result.driver_id > driver.driver_id [delete: restrict]
+Ref fk_result_team: race_result.team_id > team.team_id [delete: restrict]
+Ref fk_lap_race: lap.race_id > race.race_id [delete: restrict]
+Ref fk_lap_driver: lap.driver_id > driver.driver_id [delete: restrict]
+Ref fk_user_team: app_user.team_id >? team.team_id [delete: restrict]
+Ref fk_audit_user: audit_log.app_user_id >? app_user.user_id [delete: restrict]
+Ref fk_penalty_race: penalty.race_id > race.race_id [delete: restrict]
+Ref fk_penalty_driver: penalty.driver_id > driver.driver_id [delete: restrict]
+Ref fk_penalty_user: penalty.issued_by > app_user.user_id [delete: restrict]
+Ref fk_ban_penalty: penalty.penalty_id - driver_ban.penalty_id [delete: restrict]
+Ref fk_ban_race: driver_ban.banned_race_id > race.race_id [delete: restrict]
+Ref fk_expense_team: expense.team_id > team.team_id [delete: restrict]
+Ref fk_expense_season: expense.season_id > season.season_id [delete: restrict]
+
+// ---------- Groups ----------
+
+TableGroup season_calendar {
+  season
+  track
+  race
+}
+
+TableGroup contracts_and_results {
+  team
+  driver
+  contract
+  race_result
+  lap
+  points_scheme
+}
+
+TableGroup penalties {
+  penalty
+  driver_ban
+}
+
+TableGroup finance {
+  expense
+}
+
+TableGroup users_and_audit {
+  app_user
+  audit_log
+}
