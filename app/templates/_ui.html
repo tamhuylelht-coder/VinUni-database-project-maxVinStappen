@@ -1,0 +1,63 @@
+{# CSRF token -#}
+{% macro csrf() -%}
+<input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is callable else csrf_token }}">
+{%- endmacro %}
+
+{# Searchable tables -#}
+{% macro grid(label,columns,rows,mode='') %}
+<section class="panel">
+	<div class="tools"><h2>{{ label }}</h2>
+		<input type="search" class="form-control filter" placeholder="Search…" aria-label="Search {{ label }}">
+	</div>
+	<div class="table-responsive">
+	<table class="table align-middle" aria-label="{{ label }}">
+		<thead><tr>{% for key,caption in columns %}<th scope="col"><button type="button" class="sort">{{ caption }}</button></th>{% endfor %}
+			{% if mode %}<th scope="col">Actions</th>{% endif %}</tr></thead>
+		<tbody>
+		{% for row in rows %}
+		<tr>{% for key,caption in columns %}
+			{% set value=row[key] %}
+			<td>{% if value is undefined or value is none %}—{% elif key in ['status','breach','action'] %}<span class="tag {{ value }}">{{ value|replace('_',' ')|title }}</span>
+			{% elif key in ['old_values','new_values'] %}<details><summary>View</summary><pre>{{ value }}</pre></details>
+			{% elif key in ['salary','amount','spent','cost_cap_amount'] %}<span data-amount="{{ value }}">{{ '{:,.2f}'.format(value|float) }}</span>
+			{% elif key=='category' %}{{ value|replace('_',' ')|title }}
+			{% elif key=='standing' %}<b class="rank">{{ value }}</b>
+			{% elif key in ['total_points','points'] %}<strong>{{ value }}</strong>
+			{% else %}{{ value }}{% endif %}</td>
+		{% endfor %}
+		{% if mode=='race' %}<td><a href="/races/{{ row.race_id }}">Open race</a></td>
+		{% elif mode=='admin' %}<td class="actions">
+			<a href="{{ request.path }}/{{ row.id }}/edit">Edit</a>
+			<form action="{{ request.path }}/{{ row.id }}/delete" method="post" data-confirm="Delete this record?">{{ csrf() }}<button class="link-danger">Delete</button></form>
+		</td>{% endif %}</tr>
+		{% endfor %}
+		</tbody>
+	</table>
+	<p class="empty" {% if rows %}hidden{% endif %}>{{ 'No matching records.' if rows else 'No records yet.' }}</p>
+	</div>
+</section>
+{% endmacro %}
+
+{# Bar charts -#}
+{% macro chart(label,kind,rows) %}
+<section class="panel chart"><h2>{{ label }}</h2>
+{% if rows %}
+<div class="plot"><canvas data-chart="{{ kind }}" role="img" aria-label="{{ label }}"></canvas></div>
+<script type="application/json">{{ rows|tojson }}</script>
+{% else %}<p class="empty">No data yet.</p>{% endif %}</section>
+{% endmacro %}
+
+{# Driver selection -#}
+{% macro drivers_list(drivers) %}
+<label>Driver<select name="driver_id" class="form-select" required>
+<option value="">Choose a driver</option>
+{% for driver in drivers %}<option value="{{ driver.driver_id }}">{{ driver.name }}</option>{% endfor %}
+</select></label>
+{% endmacro %}
+
+{# Steward navigation -#}
+{% macro race_links(race) %}
+<a class="btn btn-outline-dark" href="/races/{{ race.race_id }}">Classification</a>
+<a class="btn btn-outline-dark" href="/steward/races/{{ race.race_id }}/results">Results</a>
+<a class="btn btn-outline-dark" href="/steward/races/{{ race.race_id }}/penalties">Penalties</a>
+{% endmacro %}
