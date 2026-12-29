@@ -2,6 +2,17 @@
 
 COMP3030 Databases and Database Systems - Final Group Project - Group: maxVinStappen
 
+## Run the system
+
+Needs Docker with Compose. Commands run in the repository folder.
+
+1. Copy `.env.example` to `.env` and give every line a value. The command in that file fills it with random values.
+2. `docker compose up --build`
+3. In a second terminal, create the first administrator: `docker compose exec web flask create-user yourname admin`
+4. Open <http://localhost:5000/login>
+
+To rebuild the database from the scripts, run `docker compose down -v` (this deletes all data in it) and start again.
+
 ---
 
 ## 1. Brief Description

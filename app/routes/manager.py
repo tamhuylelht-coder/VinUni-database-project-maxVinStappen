@@ -1,0 +1,36 @@
+# Private overview of one team
+from flask import Blueprint, abort, g
+
+from ..auth import require_role
+from ..db import first, sql
+from .common import current_season, get_seasons, show
+
+bp = Blueprint('manager', __name__)
+
+
+# MySQL has no row-level security. Every query filters by the team of the
+# signed-in user, and a team ID in the request is never read.
+@bp.get('/manager')
+@require_role('manager')
+def overview():
+	team = g.user['team_id']
+	season = current_season(get_seasons())
+	cap = first('SELECT * FROM v_cost_cap_status WHERE team_id = %s AND season_id = %s', team, season)
+	if not cap:
+		abort(404)  # no such season
+	return show('manager', cap=cap,
+		expenses=sql("""
+			SELECT * FROM expense
+			WHERE team_id = %s AND season_id = %s ORDER BY expense_date""", team, season),
+		contracts=sql("""
+			SELECT c.*, d.name AS driver_name
+			FROM contract c JOIN driver d USING (driver_id)
+			WHERE team_id = %s ORDER BY start_date""", team),
+		laps=sql("""
+			SELECT l.*, d.name AS driver_name
+			FROM race_result rr
+			JOIN race r USING (race_id)
+			JOIN lap l USING (race_id, driver_id)
+			JOIN driver d USING (driver_id)
+			WHERE rr.team_id = %s AND r.season_id = %s
+			ORDER BY l.race_id, l.driver_id, l.lap_no""", team, season))
