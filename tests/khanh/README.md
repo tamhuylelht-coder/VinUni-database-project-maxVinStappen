@@ -45,3 +45,11 @@ python db/perf/tune.py
 ```
 
 The first checks that each query uses its index. The second measures again and rewrites `db/perf/plans.txt`; times change a little between runs.
+
+## Demo reset
+
+```powershell
+python tests/khanh/check_reset.py
+```
+
+Rebuilds `rlms-db`, runs the demo steps, resets twice and compares every table with the starting state.
