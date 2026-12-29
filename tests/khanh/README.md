@@ -53,3 +53,11 @@ python tests/khanh/check_reset.py
 ```
 
 Rebuilds `rlms-db`, runs the demo steps, resets twice and compares every table with the starting state.
+
+## Audit log
+
+```powershell
+python tests/khanh/check_audit.py
+```
+
+Tests the audit triggers in `rlms-db`, prints the log row used in report 5.5 and restores the demo data.

@@ -440,7 +440,7 @@ Triggers will enforce the rules that compare a new row with existing rows. They 
 
 ## 4 Performance Tuning
 
-The performance of RLMS depends mainly on the `lap` table, which grows with every driver and every race. This chapter describes the partitioning and indexing strategy and will present the measurements that test it.
+The performance of RLMS depends mainly on the `lap` table, which grows with every driver and every race. This chapter describes the partitioning and indexing strategy and presents the measurements that test it.
 
 ### 4.1 Database Partitioning Strategy
 
@@ -448,7 +448,7 @@ The `lap` table is expected to be the largest table, with about 720,000 rows in 
 
 - **Implementation:** The copy `lap_part` has no foreign keys and is partitioned by `race_id`.
 - **Structure:** Five partitions hold about 120 of the 600 generated races each.
-- **Query behavior:** A query for one race reads only the partition that contains it. This was confirmed with `EXPLAIN` on the empty table.
+- **Query behavior:** A query for one race reads only the partition that contains it. This was confirmed with `EXPLAIN` on the generated data.
 - **Trade-off:** Any gain in speed must be weighed against the loss of foreign keys. For this reason, the copy is used only for measurement.
 
 ### 4.2 Indexing Strategy
@@ -467,11 +467,47 @@ The column order follows the structure of the queries. Columns used to select ro
 
 ### 4.3 Server-Side Logic and Stored Procedures
 
-*[To be completed by Khanh: which calculations run inside the database and why.]*
+RLMS keeps the league rules in the database, so that they also hold for changes made outside the web application. The application collects input, checks who the user is and displays results. Three kinds of database object carry the rules:
+
+- **Views** calculate the provisional classification after penalties, both championship standings, the cost-cap status and the active penalty points. These values are derived from stored rows each time they are read, so they cannot fall out of date.
+- **Stored procedures** handle actions that change several tables. `sp_schedule_race` checks a new race, `sp_record_penalty` records a penalty and creates a ban when one is due, and `sp_finalize_race` saves the final positions, serves the bans and locks the race.
+- **Triggers** check single changes: overlapping contracts, a third race driver, a result for a banned driver, any change to a finalized race, and the audit log.
+
+Each procedure runs as one transaction and rolls back completely if a step fails. It also locks the rows it depends on with `SELECT ... FOR UPDATE`, so two users cannot pass the same check at the same time.
+
+This design has a cost. Rules written in SQL are tied to MySQL and are harder to debug than Python code. It was chosen for consistency, and no speed comparison with application code was made.
 
 ### 4.4 Query Optimization Evidence
 
-*[To be completed by Khanh: query plans and timings before and after indexing.]*
+Each query was run with `EXPLAIN ANALYZE` on the generated dataset, first with its index set to `INVISIBLE` and then with it visible. The times are medians of five runs after one warm-up run.
+
+**Table 4.2: Query Performance Before and After Indexing**
+
+| Query | Index | Rows Read (Before / After) | Time Before | Time After |
+| --- | --- | --- | --- | --- |
+| Laps of one driver | `ix_lap_driver` | 712,279 / 9,929 | 168 ms | 1.88 ms |
+| Active points of one driver | `ix_penalty_driver` | 6,000 / 10 | 1.53 ms | 0.029 ms |
+| Spending of one team | `ix_expense_team` | 2,880 / 288 | 3.35 ms | 0.139 ms |
+
+The laps query shows the largest change. Without the index, MySQL reads the whole table and discards every row of the other drivers:
+
+```text
+-> Filter: (lap.driver_id = 59)
+   (actual time=40.5..168 rows=9929 loops=1)
+    -> Table scan on lap
+       (actual time=0.85..129 rows=712279 loops=1)
+```
+
+With the index, MySQL goes directly to the rows of the driver. The index holds every column that the query reads, so the table itself is not touched:
+
+```text
+-> Covering index lookup on lap using ix_lap_driver (driver_id=59)
+   (actual time=0.222..1.88 rows=9929 loops=1)
+```
+
+The other two queries improve for the same reason. Before indexing, the penalty query scanned the whole table, and the expense query read the rows of all ten teams in the season.
+
+Partitioning was tested by reading all 1,302 laps of one race. `lap` took 0.256 ms and `lap_part` took 0.285 ms, although `EXPLAIN` shows that only partition `p3` was read. The primary key of both tables begins with `race_id`, so both already read only the rows of that race.
 
 ### 4.5 Load Testing
 
@@ -485,11 +521,17 @@ The dataset covers 25 seasons of 24 races each, with 20 drivers in every race dr
 
 The data is loaded with multi-row `INSERT` statements of at most 5,000 rows, each committed as one transaction. Indexes and foreign keys are in place during the load, as they are in normal operation. Triggers and procedures are not installed on this server, so the figures do not include their cost.
 
-Loading all tables took 16.7 seconds, and copying `lap` into `lap_part` took a further 5.1 seconds. Both figures come from one run on a development laptop with MySQL in Docker. They describe a single bulk load, not the behaviour of the system under concurrent users.
+Loading all tables took 16.7 seconds, and copying `lap` into `lap_part` took a further 5.1 seconds. Both figures come from one run on a development laptop with MySQL in Docker. They describe a single bulk load, not the behavior of the system under concurrent users.
 
 ### 4.6 Summary
 
-*[To be completed by Khanh: main results of the measurements.]*
+The measurements give three findings:
+
+- **Composite indexes matter for queries that the primary key cannot serve.** The three indexed queries became about 24 to 89 times faster and examined far fewer rows.
+- **Partitioning by `race_id` brought no measurable gain.** The primary key already serves queries for one race, and partitioning would cost the foreign keys of `lap`. RLMS therefore keeps the unpartitioned table.
+- **The planned data volume is manageable.** More than 700,000 laps and the related rows loaded in under 20 seconds.
+
+These results come from one laptop with data in memory and one user at a time. The absolute gain for penalties and expenses is only a few milliseconds, and the extra cost of the indexes on inserts was not measured.
 
 ## 5 Security Configuration
 
@@ -527,9 +569,36 @@ Different users need different parts of the data. RLMS therefore defines four ro
 
 ### 5.5 Auditing and Accountability
 
-The `audit_log` table stores who changed a row, when it was changed, and its old and new values. A trigger sees only the shared MySQL account and not the user of the web application. Flask will therefore set the session variable `@app_user_id` before each change, and the trigger will copy it into the log.
+The `audit_log` table stores who changed a row, when it was changed, and its old and new values. A trigger sees only the shared MySQL account and not the user of the web application. Flask therefore sets the session variable `@app_user_id` on the database connection of each request, and the trigger copies it into the log.
 
-*[To be completed by Khanh: audit triggers, tests and remaining limits.]*
+Fifteen triggers write to the log, one after each insert, update and delete on `race_result`, `penalty`, `contract`, `expense` and `app_user`. Two further triggers reject every update and delete on `audit_log`. The password hash is never copied into the log.
+
+The tests confirmed the following:
+
+- One insert, update and delete of an expense produced three log rows with the acting user.
+- A change made directly in MySQL was logged with an empty `app_user_id` and the database account.
+- `UPDATE` and `DELETE` on the log were rejected with the message `The audit log cannot be changed`.
+- A change that was rejected left no log row.
+
+This is the row written when a steward recorded a penalty in a test run from the MySQL client, which is why the database account is `root`. The values are shortened to the main columns:
+
+```text
+log_id       5
+app_user_id  2
+db_account   root@127.0.0.1
+table_name   penalty
+action       INSERT
+row_pk       penalty_id=33
+new_values   {"race_id": 29, "driver_id": 3, "penalty_points": 2,
+              "time_penalty_s": 5, "description": "Causing a collision"}
+```
+
+The log has limits:
+
+- An account with the `DROP` or `TRIGGER` privilege, such as `root`, can empty the table with `TRUNCATE` or remove the triggers. A test confirmed this for `TRUNCATE`.
+- `app_user_id` is only as reliable as the code that sets the variable.
+- Changes to seasons, tracks, teams, drivers, races, bans, laps and the points scheme are not logged.
+- Rejected attempts are not recorded.
 
 ### 5.6 Environment and Configuration Security
 
