@@ -1,0 +1,52 @@
+== ix_lap_driver hidden
+SELECT race_id, lap_no, lap_time_ms, pit_duration_ms FROM lap WHERE driver_id = 59;
+median 168.0 ms, rows examined 712279, runs [237.0, 164.0, 170.0, 168.0, 165.0]
+-> Filter: (lap.driver_id = 59)  (cost=56808 rows=5879) (actual time=40.5..168 rows=9929 loops=1)
+    -> Table scan on lap  (cost=56808 rows=558541) (actual time=0.85..129 rows=712279 loops=1)
+
+== ix_lap_driver visible
+SELECT race_id, lap_no, lap_time_ms, pit_duration_ms FROM lap WHERE driver_id = 59;
+median 1.88 ms, rows examined 9929, runs [2.09, 1.88, 1.81, 1.88, 2.3]
+-> Covering index lookup on lap using ix_lap_driver (driver_id=59)  (cost=1815 rows=17998) (actual time=0.222..1.88 rows=9929 loops=1)
+
+== ix_penalty_driver hidden
+SELECT SUM(penalty_points) FROM penalty WHERE driver_id = 59 AND issued_at > '2026-12-29' - INTERVAL 12 MONTH;
+median 1.53 ms, rows examined 6000, runs [1.53, 1.45, 2.33, 1.79, 1.46]
+-> Aggregate: sum(penalty.penalty_points)  (cost=607 rows=1) (actual time=1.53..1.53 rows=1 loops=1)
+    -> Filter: ((penalty.driver_id = 59) and (penalty.issued_at > <cache>(('2026-12-29' - interval 12 month))))  (cost=605 rows=20) (actual time=1.47..1.52 rows=10 loops=1)
+        -> Table scan on penalty  (cost=605 rows=6000) (actual time=0.0318..1.09 rows=6000 loops=1)
+
+== ix_penalty_driver visible
+SELECT SUM(penalty_points) FROM penalty WHERE driver_id = 59 AND issued_at > '2026-12-29' - INTERVAL 12 MONTH;
+median 0.0285 ms, rows examined 10, runs [0.0281, 0.0372, 0.052, 0.0285, 0.0276]
+-> Aggregate: sum(penalty.penalty_points)  (cost=3.26 rows=1) (actual time=0.0285..0.0285 rows=1 loops=1)
+    -> Filter: ((penalty.driver_id = 59) and (penalty.issued_at > <cache>(('2026-12-29' - interval 12 month))))  (cost=2.26 rows=10) (actual time=0.0173..0.0232 rows=10 loops=1)
+        -> Covering index range scan on penalty using ix_penalty_driver over (driver_id = 59 AND '2025-12-29 00:00:00' < issued_at)  (cost=2.26 rows=10) (actual time=0.0147..0.0193 rows=10 loops=1)
+
+== ix_expense_team hidden
+SELECT SUM(amount) FROM expense WHERE team_id = 1 AND season_id = 25 AND category NOT IN ('marketing', 'driver_salary');
+median 3.35 ms, rows examined 2880, runs [3.47, 3.35, 3.31, 3.23, 3.45]
+-> Aggregate: sum(expense.amount)  (cost=645 rows=1) (actual time=3.35..3.35 rows=1 loops=1)
+    -> Filter: ((expense.team_id = 1) and (expense.category not in ('marketing','driver_salary')))  (cost=624 rows=213) (actual time=0.291..3.33 rows=192 loops=1)
+        -> Index lookup on expense using fk_expense_season (season_id=25)  (cost=624 rows=2880) (actual time=0.289..3.1 rows=2880 loops=1)
+
+== ix_expense_team visible
+SELECT SUM(amount) FROM expense WHERE team_id = 1 AND season_id = 25 AND category NOT IN ('marketing', 'driver_salary');
+median 0.139 ms, rows examined 288, runs [0.133, 0.135, 0.191, 0.148, 0.139]
+-> Aggregate: sum(expense.amount)  (cost=39.6 rows=1) (actual time=0.139..0.139 rows=1 loops=1)
+    -> Filter: (expense.category not in ('marketing','driver_salary'))  (cost=20.4 rows=192) (actual time=0.0424..0.115 rows=192 loops=1)
+        -> Covering index lookup on expense using ix_expense_team (team_id=1, season_id=25)  (cost=20.4 rows=288) (actual time=0.0406..0.0712 rows=288 loops=1)
+
+== one race on lap
+SELECT * FROM lap WHERE race_id = 300;
+median 0.256 ms, rows examined 1302, runs [0.253, 0.257, 0.242, 0.263, 0.256]
+-> Index lookup on lap using PRIMARY (race_id=300)  (cost=131 rows=1302) (actual time=0.039..0.256 rows=1302 loops=1)
+
+1	SIMPLE	lap	NULL	ref	PRIMARY,ix_lap_driver	PRIMARY	4	const	1302	100.00	NULL
+
+== one race on lap_part
+SELECT * FROM lap_part WHERE race_id = 300;
+median 0.285 ms, rows examined 1302, runs [0.285, 0.405, 0.431, 0.279, 0.268]
+-> Index lookup on lap_part using PRIMARY (race_id=300)  (cost=131 rows=1302) (actual time=0.0438..0.285 rows=1302 loops=1)
+
+1	SIMPLE	lap_part	p3	ref	PRIMARY	PRIMARY	4	const	1302	100.00	NULL

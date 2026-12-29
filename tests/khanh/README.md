@@ -1,6 +1,6 @@
-# Demo data tests
+# Khanh's tests
 
-Run from the repository root. They need the `rlms-db` container (MySQL 8.4).
+Run from the repository root. They need Docker and MySQL 8.4 containers.
 
 ## Automatic checks
 
@@ -24,3 +24,24 @@ This **deletes and reloads** the `rlms` database in `rlms-db`. Set `DEMO_PASSWOR
    ```
 
 Expected: Hugo Lacombe has a 5 s penalty and finishes 6th, behind Oscar Whitlock.
+
+## Large dataset
+
+Start the second server once, then build, load and check:
+
+```powershell
+docker run --name rlms-perf -e MYSQL_ROOT_PASSWORD=devpass -p 127.0.0.1:3307:3306 -d mysql:8.4
+python db/perf/big_generate.py
+python tests/khanh/check_big.py
+```
+
+Wait about 30 seconds after `docker run`. If the container already exists, use `docker start rlms-perf`. The generator deletes and reloads the `rlms` database on that server only.
+
+## Query tuning
+
+```powershell
+python tests/khanh/check_tuning.py
+python db/perf/tune.py
+```
+
+The first checks that each query uses its index. The second measures again and rewrites `db/perf/plans.txt`; times change a little between runs.
