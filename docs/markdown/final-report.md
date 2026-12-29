@@ -475,7 +475,17 @@ The column order follows the structure of the queries. Columns used to select ro
 
 ### 4.5 Load Testing
 
-*[To be completed by Khanh: size of the generated dataset, loading method and load time.]*
+The measurements need far more data than the demonstration database holds. The script `db/perf/big_generate.py` therefore generates a separate dataset and loads it into a second MySQL 8.4 server, so the demonstration data is never affected. A fixed random seed makes every run produce the same data.
+
+The dataset covers 25 seasons of 24 races each, with 20 drivers in every race drawn from a pool of 100. This gives:
+
+- **Laps:** 712,279 rows in `lap`, the same rows as in `lap_part`.
+- **Results:** 12,000 rows in `race_result` for 600 races.
+- **Penalties and expenses:** 6,000 rows in `penalty` and 72,000 rows in `expense`.
+
+The data is loaded with multi-row `INSERT` statements of at most 5,000 rows, each committed as one transaction. Indexes and foreign keys are in place during the load, as they are in normal operation. Triggers and procedures are not installed on this server, so the figures do not include their cost.
+
+Loading all tables took 16.7 seconds, and copying `lap` into `lap_part` took a further 5.1 seconds. Both figures come from one run on a development laptop with MySQL in Docker. They describe a single bulk load, not the behaviour of the system under concurrent users.
 
 ### 4.6 Summary
 
