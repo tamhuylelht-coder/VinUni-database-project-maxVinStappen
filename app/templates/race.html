@@ -1,0 +1,12 @@
+{# Race classification -#}
+{% extends 'base.html' %}
+{% from '_ui.html' import grid,race_links with context %}
+{% block title %}{{ race.track_name }}{% endblock %}
+{% block section %}Round {{ race.round_no }} · {{ race.race_date }} · {{ race.status }}{% endblock %}
+{% block actions %}{% if role=='steward' %}{{ race_links(race) }}{% endif %}{% endblock %}
+{% block content %}
+{{ grid('Classification',[('position','Pos'),('driver_name','Driver'),('team_name','Team'),('status','Status'),('laps_completed','Laps'),('adjusted_time_ms','Time (ms)'),('points','Points')],rows) }}
+{{ grid('Fastest laps',[('driver_name','Driver'),('lap_no','Lap'),('lap_time_ms','Time (ms)')],fastest) }}
+{% if race.status=='finalized' %}
+{{ grid('Final decisions',[('driver_name','Driver'),('description','Reason'),('time_penalty_s','Seconds'),('penalty_points','Penalty points'),('is_dsq','DSQ')],penalties) }}
+{% endif %}{% endblock %}

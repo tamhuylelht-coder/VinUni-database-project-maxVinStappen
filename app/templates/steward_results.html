@@ -1,0 +1,19 @@
+{# Race results -#}
+{% extends 'base.html' %}
+{% from '_ui.html' import grid,drivers_list,race_links with context %}
+{% block title %}Race results{% endblock %}
+{% block section %}Steward · {{ race.track_name }} · {{ race.status }}{% endblock %}
+{% block actions %}{{ race_links(race) }}{% endblock %}
+{% block content %}
+{% if race.status!='finalized' %}
+<form class="panel" method="post">{{ csrf() }}<h2>Record a result</h2>
+<div class="fields">{{ drivers_list(drivers) }}
+<label>Team ID<input class="form-control" name="team_id" type="number" min="1" required></label>
+<label>Status<select class="form-select" name="status">{% for value in ['finished','dnf','dns'] %}<option value="{{ value }}">{{ value|upper }}</option>{% endfor %}</select></label>
+{% for key,caption,minimum in [('grid_pos','Grid position',1),('laps_completed','Laps completed',0),('total_time_ms','Time (ms)',0),('quali_time_ms','Qualifying (ms)',0),('quali_pos','Qualifying position',1)] %}
+<label>{{ caption }}<input class="form-control" name="{{ key }}" type="number" min="{{ minimum }}"></label>{% endfor %}</div>
+<button class="btn btn-dark" name="action" value="save">Save result</button>
+{% if race.status=='scheduled' %}<button class="btn btn-outline-dark" name="action" value="complete" formnovalidate>Mark completed</button>{% endif %}</form>
+{% endif %}
+{{ grid('Results',[('driver_name','Driver'),('team_name','Team'),('grid_pos','Grid'),('laps_completed','Laps'),('total_time_ms','Time (ms)'),('status','Status')],rows) }}
+{% endblock %}

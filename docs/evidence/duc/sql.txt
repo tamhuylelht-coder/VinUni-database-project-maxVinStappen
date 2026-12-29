@@ -1,0 +1,45 @@
+PASS  MySQL 8.4.13 loaded scripts in order
+PASS  27 triggers and 3 procedures. Audit starts empty.
+PASS  INSERT INTO contract(driver_id,team_id,role,start_date,end_date) VALUES (1,2,'reserve','2026-02-01',NULL) -> This driver already has a contract in that period
+PASS  Three contracts with at most two simultaneous drivers, including self-update
+PASS  UPDATE contract SET end_date=NULL WHERE driver_id=1 -> This team already has two race drivers in that period
+PASS  INSERT INTO contract(driver_id,team_id,role,start_date,end_date) VALUES (1,1,'race','2026-04-01',NULL) -> This team already has two race drivers in that period
+PASS  UPDATE contract SET start_date='2026-02-01' WHERE role='reserve' -> This driver already has a contract in that period
+PASS  UPDATE contract SET role='race' WHERE role='reserve' -> This team already has two race drivers in that period
+PASS  Reserve accepted, update cannot turn it into a third race seat
+PASS  Concurrent third seat waits for the team lock and is rejected after commit
+PASS  CALL sp_schedule_race(1,1,1,'2027-01-01',@r) -> The race date is outside the season
+PASS  CALL sp_schedule_race(1,1,1,'2026-03-01',@r) -> This round number is already used
+PASS  CALL sp_schedule_race(1,1,4,'2026-03-01',@r) -> This track is already used this season
+PASS  CALL sp_schedule_race(1,4,4,'2026-03-01',@r) -> There is already a race on this date
+PASS  Season end date accepted and OUT race ID returned
+PASS  CALL sp_finalize_race(2) -> Only a completed race can be finalized
+PASS  CALL sp_finalize_race(4) -> This race has no results
+PASS  CALL sp_record_penalty(1,3,1,'none',0,1,0,@p,@b) -> This driver has no result in this race
+PASS  CALL sp_record_penalty(4,3,1,'last',0,12,0,@p,@b) -> No later race is scheduled, so the ban cannot be set
+PASS  No later race rolls back both the penalty and its audit entry
+PASS  Fixture penalty returns matching OUT IDs and next-race ban at 12
+PASS  No duplicate pending ban
+PASS  INSERT INTO race_result(race_id,driver_id,team_id,status) VALUES (2,1,1,'dnf') -> This driver is banned from this race
+PASS  UPDATE race_result SET driver_id=1 WHERE race_id=2 -> This driver is banned from this race
+PASS  Final order 2 then 1, winner has 25 points
+PASS  INSERT INTO race_result(race_id,driver_id,team_id,status) VALUES (1,3,1,'dnf') -> This race is finalized and cannot be changed
+PASS  UPDATE race_result SET grid_pos=2 WHERE race_id=1 -> This race is finalized and cannot be changed
+PASS  UPDATE race_result SET race_id=3 WHERE race_id=1 -> This race is finalized and cannot be changed
+PASS  UPDATE race_result SET race_id=1, driver_id=3 WHERE race_id=2 -> This race is finalized and cannot be changed
+PASS  DELETE FROM race_result WHERE race_id=1 -> This race is finalized and cannot be changed
+PASS  CALL sp_record_penalty(1,1,1,'late',0,1,0,@p,@b) -> This race is finalized and cannot be changed
+PASS  UPDATE penalty SET race_id=3 WHERE race_id=1 -> This race is finalized and cannot be changed
+PASS  DELETE FROM penalty WHERE race_id=1 -> This race is finalized and cannot be changed
+PASS  UPDATE race SET status='completed' WHERE race_id=1 -> This race is finalized and cannot be changed
+PASS  DELETE FROM race WHERE race_id=1 -> This race is finalized and cannot be changed
+PASS  DNF unranked, served ban clears prior points, new points count
+PASS  UPDATE penalty SET race_id=1 WHERE race_id=3 -> This race is finalized and cannot be changed
+PASS  Expired penalty excluded
+PASS  Skip a race with an existing result and issue next-season ban
+PASS  Finalization excludes both disqualified and non-finishing drivers
+PASS  All 15 audit events, actor, account, composite IDs, before/after JSON and redaction verified
+PASS  UPDATE audit_log SET action='tamper' -> The audit log cannot be changed
+PASS  DELETE FROM audit_log -> The audit log cannot be changed
+PASS  View handles excluded marketing, exact cap, 105% and material breach
+PASS  Clearing the application ID leaves the next database-only audit actor NULL

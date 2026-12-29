@@ -1,0 +1,16 @@
+{# Team dashboard -#}
+{% extends 'base.html' %}
+{% from '_ui.html' import grid,chart with context %}
+{% block title %}{{ cap.team_name }}{% endblock %}
+{% block section %}Team manager · Private overview{% endblock %}
+{% block content %}
+<div class="split">
+{{ chart('Spending against the cap','cap',[cap] if cap else []) }}
+<section class="panel"><h2>Season budget</h2>
+<p class="metric">{{ '{:,.2f}'.format(cap.spent|float) }}</p><p>Eligible expenses against a cap of {{ '{:,.2f}'.format(cap.cost_cap_amount|float) }}</p>
+<span class="tag {{ cap.breach }}">{{ cap.breach|replace('_',' ')|title }}</span> · {{ cap.points_deduction }} points deducted</section>
+</div>
+{{ grid('Expenses',[('expense_date','Date'),('category','Category'),('description','Description'),('amount','Amount')],expenses) }}
+{{ grid('Contracts',[('driver_name','Driver'),('role','Role'),('start_date','From'),('end_date','Until'),('salary','Salary')],contracts) }}
+{{ grid('Laps and pit stops',[('race_id','Race'),('driver_name','Driver'),('lap_no','Lap'),('lap_time_ms','Lap (ms)'),('pit_duration_ms','Pit stop (ms)')],laps) }}
+{% endblock %}

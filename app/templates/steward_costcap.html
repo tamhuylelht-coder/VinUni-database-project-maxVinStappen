@@ -1,0 +1,9 @@
+{# Season cost cap -#}
+{% extends 'base.html' %}
+{% from '_ui.html' import grid,chart with context %}
+{% block title %}Cost cap{% endblock %}
+{% block section %}Steward · All teams{% endblock %}
+{% block content %}
+{{ grid('Eligible spending',[('team_name','Team'),('spent','Spent'),('cost_cap_amount','Cap'),('breach','Status'),('points_deduction','Deduction')],rows) }}
+{{ chart('Spending against the cap','cap',rows) }}
+{% endblock %}

@@ -1,0 +1,14 @@
+{# Record editor -#}
+{% extends 'base.html' %}
+{% block title %}{{ title }}{% endblock %}
+{% block section %}Administration · Records{% endblock %}
+{% block content %}
+<form method="post" class="panel">{{ csrf() }}<div class="fields">
+{% for f in fields %}<label>{{ f.label }}
+{% if f.options %}<select class="form-select" name="{{ f.name }}" {% if f.required %}required{% endif %}>
+{% for key,caption in f.options %}<option value="{{ key }}" {% if f.value|string==key|string %}selected{% endif %}>{{ caption }}</option>{% endfor %}
+</select>{% else %}
+<input class="form-control" name="{{ f.name }}" type="{{ f.type|default('text') }}" {% if f.type!='password' %}value="{{ f.value|default('',true) if f.value!=0 else 0 }}"{% endif %} {% if f.required %}required{% endif %} {% if f.step %}step="{{ f.step }}"{% endif %}>
+{% endif %}</label>{% endfor %}</div>
+<button class="btn btn-dark">Save record</button>
+<a class="btn btn-outline-dark" href="/admin/{{ request.path.split('/')[2] }}">Cancel</a></form>{% endblock %}

@@ -1,0 +1,46 @@
+{# Page layout -#}
+{% from '_ui.html' import csrf with context %}
+{% set role = current_user.role|default('public',true) %}
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+	<title>{% block title %}Standings{% endblock %} · RLMS</title>
+	<link rel="stylesheet" href="{{ url_for('static',filename='vendor/bootstrap.min.css') }}">
+	<link rel="stylesheet" href="{{ url_for('static',filename='css/league.css') }}">
+	<script defer src="{{ url_for('static',filename='vendor/bootstrap.bundle.min.js') }}"></script>
+	<script defer src="{{ url_for('static',filename='vendor/chart.umd.min.js') }}"></script>
+	<script defer src="{{ url_for('static',filename='js/league.js') }}"></script>
+</head>
+<body>
+
+{# Navigation -#}
+<nav class="navbar navbar-expand-lg navbar-dark"><div class="container-xl">
+	<a class="navbar-brand" href="/standings"><i class="flag"></i> RLMS</a>
+	<button type="button" class="navbar-toggler" data-bs-toggle="collapse" data-bs-target="#nav" aria-controls="nav" aria-expanded="false" aria-label="Toggle navigation"><span class="navbar-toggler-icon"></span></button>
+	<div class="collapse navbar-collapse" id="nav">
+		<div class="navbar-nav me-auto">
+		{% set links=[('/standings','Standings'),('/calendar','Race calendar')] %}
+		{% if role=='steward' %}{% set links=links+[('/steward/cost-cap','Cost cap')] %}
+		{% elif role=='manager' %}{% set links=links+[('/manager','My team')] %}
+		{% elif role=='admin' %}{% set links=links+[('/admin/drivers','Records'),('/admin/audit','Audit log')] %}{% endif %}
+		{% for href,label in links %}<a class="nav-link" href="{{ href }}" {% if request.path==href %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+		</div>
+		{% if current_user and current_user.username %}
+			<span class="identity">{{ current_user.username }} · {{ role|title }}</span>
+			<form action="/logout" method="post">{{ csrf() }}<button class="btn btn-outline-light btn-sm">Sign out</button></form>
+		{% else %}<a class="btn btn-light btn-sm" href="/login">Sign in</a>{% endif %}
+	</div>
+</div></nav>
+
+{# Page content -#}
+<main class="container-xl">
+	{% for kind,msg in get_flashed_messages(with_categories=true) %}
+	<div class="alert alert-{{ 'success' if kind=='success' else 'danger' }}" role="alert">{{ msg }}</div>
+	{% endfor %}
+	<header><div><div class="eyebrow">{% block section %}Racing League Management System{% endblock %}</div>
+		<h1>{{ self.title() }}</h1></div><div class="actions">{% block actions %}{% endblock %}</div>
+	</header>
+	{% block content %}{% endblock %}
+</main>
+</body></html>
