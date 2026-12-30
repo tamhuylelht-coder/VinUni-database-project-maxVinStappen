@@ -1,4 +1,4 @@
--- RLMS schema, MySQL 8.4 (InnoDB). Follows the ERD in figures/erd.pdf.
+-- RLMS schema, MySQL 8.4 (InnoDB). Follows the ERD in docs/report/figures/erd.pdf.
 -- BEGIN database
 CREATE DATABASE rlms CHARACTER SET utf8mb4;
 USE rlms;
