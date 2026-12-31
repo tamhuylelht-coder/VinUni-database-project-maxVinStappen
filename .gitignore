@@ -234,3 +234,7 @@ db/perf/data/*
 
 # Personal working notes, shared by hand
 guide/
+
+# Markdown notes in the root folder stay local
+/*.md
+!/README.md
