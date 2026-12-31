@@ -29,7 +29,7 @@ NUMBERS = {'year', 'founded_year', 'length_km', 'laps', 'round_no', 'amount', 's
 
 
 def label(field):
-	return field.replace('_', ' ').title()
+	return field.replace('_', ' ').title().replace(' Id', ' ID')
 
 
 def get_entity(entity):
@@ -60,7 +60,7 @@ def audit():
 def records(entity):
 	table, key, fields = get_entity(entity)
 	return show('admin_list', title=entity.title(),
-		columns=[(field, label(field)) for field in fields],
+		columns=[('id', 'ID')] + [(field, label(field)) for field in fields],
 		rows=sql(f"SELECT {key} AS id, {', '.join(fields)} FROM {table} ORDER BY {key}"))
 
 
@@ -101,6 +101,13 @@ def save(table, key, data, row_id):
 # Input fields for the form template
 def form_fields(table, fields, row):
 	inputs = []
+	# Use readable names while keeping numeric keys in submitted values.
+	references = {
+		'driver_id': 'SELECT driver_id AS id, name FROM driver ORDER BY name',
+		'team_id': 'SELECT team_id AS id, name FROM team ORDER BY name',
+		'track_id': 'SELECT track_id AS id, name FROM track ORDER BY name',
+		'season_id': 'SELECT season_id AS id, year AS name FROM season ORDER BY year DESC',
+	}
 	for field in fields:
 		if field in NUMBERS or field.endswith('_id'):
 			kind = 'number'
@@ -108,12 +115,16 @@ def form_fields(table, fields, row):
 			kind = 'date'
 		else:
 			kind = 'text'
+		options = [(choice, label(choice)) for choice in CHOICES.get((table, field), [])]
+		if field in references:
+			options = [('', 'Choose ' + field[:-3] if table != 'app_user' else 'No team')]
+			options += [(item['id'], f"{item['name']} (#{item['id']})") for item in sql(references[field])]
 		inputs.append({
 			'name': field, 'label': label(field), 'type': kind,
 			'step': 'any' if kind == 'number' else None,
 			'required': (table, field) not in OPTIONAL,
 			'value': row.get(field),
-			'options': [(choice, label(choice)) for choice in CHOICES.get((table, field), [])],
+			'options': options,
 		})
 	if table == 'app_user':
 		inputs.append({'name': 'password', 'label': 'New password', 'type': 'password', 'required': not row})

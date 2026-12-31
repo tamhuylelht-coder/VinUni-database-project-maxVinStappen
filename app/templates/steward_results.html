@@ -1,19 +1,37 @@
-{# Race results -#}
 {% extends 'base.html' %}
 {% from '_ui.html' import grid,drivers_list,race_links with context %}
 {% block title %}Race results{% endblock %}
-{% block section %}Steward · {{ race.track_name }} · {{ race.status }}{% endblock %}
+{% block section %}Round {{ race.round_no }} · {{ race.track_name }} · {{ race.status|title }}{% endblock %}
 {% block actions %}{{ race_links(race) }}{% endblock %}
 {% block content %}
 {% if race.status!='finalized' %}
-<form class="panel" method="post">{{ csrf() }}<h2>Record a result</h2>
-<div class="fields">{{ drivers_list(drivers) }}
-<label>Team ID<input class="form-control" name="team_id" type="number" min="1" required></label>
-<label>Status<select class="form-select" name="status">{% for value in ['finished','dnf','dns'] %}<option value="{{ value }}">{{ value|upper }}</option>{% endfor %}</select></label>
-{% for key,caption,minimum in [('grid_pos','Grid position',1),('laps_completed','Laps completed',0),('total_time_ms','Time (ms)',0),('quali_time_ms','Qualifying (ms)',0),('quali_pos','Qualifying position',1)] %}
-<label>{{ caption }}<input class="form-control" name="{{ key }}" type="number" min="{{ minimum }}"></label>{% endfor %}</div>
-<button class="btn btn-dark" name="action" value="save">Save result</button>
-{% if race.status=='scheduled' %}<button class="btn btn-outline-dark" name="action" value="complete" formnovalidate>Mark completed</button>{% endif %}</form>
-{% endif %}
+<form class="panel" method="post" id="result-entry">{{ csrf() }}
+	<h2>Record a result</h2>
+	<p class="note" role="status">Select a driver to enter or correct a result.</p>
+	<script type="application/json" id="saved-results">{{ rows|tojson }}</script>
+	<div class="fields">
+		{{ drivers_list(drivers) }}
+		{% if teams is defined %}
+		<label>Team<select class="form-select" name="team_id" required>
+			<option value="">Choose a team</option>
+			{% for t in teams %}<option value="{{ t.team_id }}">{{ t.name }}</option>{% endfor %}
+		</select></label>
+		{% else %}<label>Team ID<input class="form-control" name="team_id" type="number" min="1" required></label>{% endif %}
+		<label>Status<select class="form-select" name="status">
+			<option value="finished">Finished</option><option value="dnf">DNF · Did not finish</option><option value="dns">DNS · Did not start</option>
+		</select></label>
+		{% for key,caption,minimum in [('grid_pos','Grid position',1),('laps_completed','Laps completed',0),('total_time_ms','Race time (ms)',0),('quali_time_ms','Qualifying time (ms)',0),('quali_pos','Qualifying position',1)] %}
+		<label>{{ caption }}<input class="form-control" name="{{ key }}" type="number" min="{{ minimum }}"></label>
+		{% endfor %}
+	</div>
+	<div class="actions"><button type="submit" class="btn btn-dark" name="action" value="save">Save result</button><span class="choice-note">Finished drivers need laps and race time.</span></div>
+</form>
+{% else %}<p class="panel">Results and penalties are locked. <a href="/races/{{ race.race_id }}">View final classification</a></p>{% endif %}
 {{ grid('Results',[('driver_name','Driver'),('team_name','Team'),('grid_pos','Grid'),('laps_completed','Laps'),('total_time_ms','Time (ms)'),('status','Status')],rows) }}
+{% if race.status=='scheduled' %}
+<form method="post" class="panel lock" data-confirm="Mark {{ race.track_name }} completed? Unsaved results will be lost.">{{ csrf() }}
+	<div><h2>Complete the round</h2><p>Save all results first. You can still make corrections until finalization.</p></div>
+	<button class="btn btn-outline-dark" name="action" value="complete">Mark completed</button>
+</form>
+{% endif %}
 {% endblock %}

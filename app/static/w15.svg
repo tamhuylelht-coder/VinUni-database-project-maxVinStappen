@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="90 218 1134 326" fill="#0a0c11">
+	<title>Silver and black Formula racing car with turquoise trim</title>
+	<defs>
+		<linearGradient id="metal" x2=".05" y2="1">
+			<stop stop-color="#3f4856"/><stop offset=".18" stop-color="#b6c4cf"/><stop offset=".38" stop-color="#eff5fc"/>
+			<stop offset=".62" stop-color="#909aa9"/><stop offset=".77" stop-color="#475160"/><stop offset="1" stop-color="#0f1520"/>
+		</linearGradient>
+		<linearGradient id="carbon" x2=".05" y2="1">
+			<stop stop-color="#505868"/><stop offset=".13" stop-color="#1c232e"/><stop offset=".55" stop-color="#080b11"/>
+			<stop offset=".83" stop-color="#161c24"/><stop offset="1" stop-color="#020407"/>
+		</linearGradient>
+		<linearGradient id="side" x2=".85" y2=".21">
+			<stop stop-color="#1a242e"/><stop offset=".29" stop-color="#a3b3c3"/><stop offset=".55" stop-color="#e9edf2"/>
+			<stop offset=".73" stop-color="#798796"/><stop offset="1" stop-color="#121722"/>
+		</linearGradient>
+		<radialGradient id="tire" cx=".43" cy=".25" r=".76">
+			<stop stop-color="#47515d"/><stop offset=".6" stop-color="#191c22"/><stop offset="1" stop-color="#050609"/>
+		</radialGradient>
+		<radialGradient id="hub">
+			<stop stop-color="#02040a"/><stop offset=".42" stop-color="#252731"/><stop offset=".54" stop-color="#050609"/><stop offset=".96" stop-color="#0e1014"/><stop offset="1" stop-color="#566071"/>
+		</radialGradient>
+		<path id="star" d="M0 -15 2 -1 13 8 0 3 -13 8 -2 -1Z"/>
+		<g id="wheel">
+			<circle r="75" fill="url(#tire)" stroke="#090a0e" stroke-width="3"/>
+			<circle r="71" fill="#08090c"/><circle r="66" fill="url(#tire)" stroke="#404450"/>
+			<circle r="61" fill="#090a0f" stroke="url(#metal)" stroke-width="5"/>
+			<circle r="59" fill="none" stroke="#e8e9ed" stroke-dasharray="94 24 62 20 98 14 36 24" stroke-width="2"/>
+			<circle r="51" fill="url(#hub)" stroke="#454951" stroke-width="2"/>
+			<circle r="43" fill="none" stroke="#0b0c11" stroke-width="8" stroke-dasharray="3 2"/>
+			<circle r="26" fill="#08090b" stroke="url(#metal)" stroke-width="2"/>
+			<circle r="15" fill="#181a1d" stroke="#51c995" stroke-width="3"/>
+			<circle r="10" fill="none" stroke="#7a7e8b" stroke-dasharray="3 3" stroke-width="4"/>
+			<circle r="5" stroke="#b7bbc0"/>
+			<path d="M-24 -64H24L22 -54H-23Z"/>
+			<text fill="#dddfe6" y="-56" font-size="11">PIRELLI</text>
+			<text transform="rotate(180)" fill="#d8dce5" y="-54" font-style="italic" font-size="11">P ZERO</text>
+		</g>
+		<filter id="blur" x="-20%" y="-100%" width="140%" height="300%"><feGaussianBlur stdDeviation="7"/></filter>
+	</defs>
+	<ellipse cx="652" cy="502" rx="550" ry="17" fill="#05050b" opacity=".87" filter="url(#blur)"/>
+	<!-- Far wheels, beam wing and rear endplate -->
+	<path fill="url(#carbon)" stroke="#828797" d="M312 375Q327 291 385 293Q430 294 448 376ZM944 360Q967 301 1023 308Q1070 307 1084 378Z"/>
+	<path fill="url(#metal)" d="M325 332Q344 287 390 292L391 304L355 307ZM361 318Q387 308 420 332L413 333Q385 316 361 318"/>
+	<path fill="url(#carbon)" stroke="#727988" d="M1056 369L1055 277L1108 271L1133 257L1172 296L1139 314L1153 324L1199 323L1189 397L1097 407Z"/>
+	<path d="M1054 352V303L1085 271Q1120 263 1140 291L1150 301L1120 296L1090 318L1097 355Z" fill="url(#carbon)" stroke="#9299a6" stroke-width="2"/>
+	<path fill="#07d7c7" d="M1108 267L1133 255L1136 259L1113 270ZM1139 312L1171 292L1173 295Z"/>
+	<path fill="url(#metal)" d="M1094 308L1144 312L1153 323L1098 320Z"/>
+	<!-- Nose, front wing and suspension -->
+	<path fill="url(#carbon)" stroke="#525b66" d="M110 436L134 419L188 396L217 359Q230 332 258 332H284V371L336 351L400 359L502 331L544 368L510 436L398 441L263 432L245 476L149 483Z"/>
+	<path fill="#780f20" d="M206 387L231 349L283 338V375Z"/>
+	<path fill="url(#metal)" d="M138 430Q153 400 331 353L327 364Q165 402 138 430Z"/>
+	<path fill="#12d4c5" d="M148 423Q184 399 328 360L322 365Z"/>
+	<path d="M120 436L145 471L172 451L156 449L139 436ZM400 375L527 359L450 390L414 389ZM403 399L467 407L512 382L453 398Z" fill="url(#carbon)" stroke="#505965"/>
+	<path d="M145 480L181 422Q188 412 224 412H241L240 483Z" fill="url(#carbon)" stroke="#808694"/>
+	<path d="M149 479H249L274 467L289 473L240 487H149Z"/>
+	<path fill="url(#metal)" d="M356 349Q448 324 517 330L564 340L566 365L506 351L390 364Z"/>
+	<path d="M365 356Q471 333 568 354" fill="none" stroke="#0cdbc9" stroke-width="6"/>
+	<!-- Airbox, roll hoop, halo and engine cover -->
+	<path d="M505 336Q550 278 606 284L711 304L720 266L726 251H752L749 268L828 267L1049 323L1063 387L934 440L620 410L543 359Z" fill="url(#carbon)" stroke="#747d8c" stroke-width="2"/>
+	<path d="M720 245Q733 239 754 247L756 255L723 254Z" fill="url(#metal)"/>
+	<path d="M712 274L723 268L810 270Q862 282 916 311L719 308Z" fill="#991323"/>
+	<path d="M713 273Q718 267 812 273L847 281L732 280L728 303L723 278L713 279Z" fill="#f95657"/>
+	<path d="M724 309L904 303L1016 329L1047 349L883 334Z" fill="url(#metal)"/>
+	<path d="M557 303Q597 277 644 296L700 304L703 317L662 311L643 332H552Z" fill="#070a10"/>
+	<path d="M555 327Q558 301 580 299L635 304L649 333L636 346H564Z" fill="url(#metal)"/>
+	<path d="M557 320H647L638 339L562 338Z" fill="#132834"/>
+	<path d="M552 327L649 323L640 328L566 333Z" fill="#0edcca"/>
+	<path d="M509 335Q541 294 579 292L663 318L705 314L716 307L712 328L656 326L574 303L553 310L529 334Z" fill="url(#carbon)" stroke="#737c8a" stroke-width="2"/>
+	<path d="M649 315L586 295Q576 280 649 293L709 304L643 289Q542 271 601 301Z" fill="url(#metal)"/>
+	<path d="M525 328L529 322L536 322L540 328L535 333H530Z" stroke="#bec3cd"/>
+	<!-- Sidepod, undercut and ground effect floor -->
+	<path d="M438 408L510 405L547 370L611 348L729 350L942 370L1058 353L1139 449L1105 481L603 486L480 467Z" fill="url(#carbon)" stroke="#333944"/>
+	<path d="M548 371L607 351L868 344L1059 356L1029 427L856 405L630 382Z" fill="url(#side)"/>
+	<path d="M546 344Q584 349 631 353L829 393L720 376L581 361Z" fill="#04d3c2"/>
+	<path d="M544 371Q591 366 723 381L1007 429L968 451Q838 487 563 415Q523 400 544 371Z" fill="url(#carbon)"/>
+	<path d="M546 370C710 371 792 391 1009 429" fill="none" stroke="url(#metal)" stroke-width="5"/>
+	<path d="M539 394Q541 369 589 383L636 417L559 404Z" fill="#04060a"/>
+	<path d="M544 411Q792 495 1008 435Q951 470 767 470L736 481L612 481Z" fill="#050608" stroke="#37414e" stroke-width="2"/>
+	<path d="M502 408Q598 420 602 476L561 441L512 425Z M599 446L693 465L643 470Z M794 474L990 461L986 479Z" fill="url(#carbon)" stroke="#647181" stroke-width="2"/>
+	<path d="M573 344L588 345L600 353V364H585L574 355Z"/>
+	<path d="M560 342L575 335L589 341L589 350L559 349Z" fill="url(#metal)" stroke="#080b11"/>
+	<path d="M559 346L587 344L588 351L562 350Z" fill="#00d3c7"/>
+	<g fill="url(#metal)">
+		<use href="#star" x="931" y="323"/><use href="#star" x="971" y="352"/><use href="#star" x="911" y="358"/><use href="#star" x="949" y="381"/>
+		<use href="#star" x="888" y="382"/><use href="#star" x="993" y="349"/><use href="#star" x="872" y="330"/>
+	</g>
+	<g fill="#f4f6fa" font-family="Arial, sans-serif" font-weight="bold" text-anchor="middle">
+		<text x="729" y="420" font-size="35" letter-spacing="1">PETRONAS</text>
+		<text x="798" y="303" font-size="28" font-family="Georgia,serif">INEOS</text>
+		<text x="995" y="328" font-size="28" stroke="white" fill="#13151a" font-style="italic">44</text>
+		<text x="495" y="372" font-style="italic" font-size="19" letter-spacing="2">/// AMG</text>
+		<text x="209" y="455" font-size="22" font-family="Georgia,serif">IWC</text>
+		<text x="1145" y="342" font-size="14">Snapdragon</text>
+		<text x="793" y="348" font-size="15">TeamViewer</text>
+		<text x="250" y="369" font-size="14">INEOS</text>
+		<use href="#wheel" x="348" y="437"/><use href="#wheel" x="1076" y="437"/>
+	</g>
+</svg>

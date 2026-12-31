@@ -2,7 +2,7 @@
 from flask import Blueprint, redirect
 
 from ..db import sql
-from .common import RACE, get_race, show
+from .common import RACE, current_season, get_race, get_seasons, show
 
 bp = Blueprint('public', __name__)
 
@@ -15,7 +15,10 @@ def home():
 # Race calendar
 @bp.get('/calendar')
 def calendar():
-	return show('calendar', races=sql(RACE + ' ORDER BY race_date'))
+	seasons = get_seasons()
+	season = current_season(seasons)
+	return show('calendar', seasons=seasons, season=season,
+		races=sql(RACE + ' WHERE r.season_id = %s ORDER BY race_date', season))
 
 
 # Race classification: official order once finalized, provisional before
@@ -23,7 +26,7 @@ def calendar():
 def race(race_id):
 	info = get_race(race_id)
 	rows = sql("""
-		SELECT d.name AS driver_name, t.name AS team_name,
+		SELECT d.name AS driver_name, t.name AS team_name, t.team_id,
 		       v.laps_completed, v.adjusted_time_ms,
 		       IF(v.is_dsq, 'dsq', v.status) AS status,
 		       IF(r.status = 'finalized', rr.final_pos, v.provisional_pos) AS position,

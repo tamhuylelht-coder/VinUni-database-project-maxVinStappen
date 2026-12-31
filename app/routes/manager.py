@@ -14,11 +14,12 @@ bp = Blueprint('manager', __name__)
 @require_role('manager')
 def overview():
 	team = g.user['team_id']
-	season = current_season(get_seasons())
+	seasons = get_seasons()
+	season = current_season(seasons)
 	cap = first('SELECT * FROM v_cost_cap_status WHERE team_id = %s AND season_id = %s', team, season)
 	if not cap:
 		abort(404)  # no such season
-	return show('manager', cap=cap,
+	return show('manager', cap=cap, season=season, seasons=seasons,
 		expenses=sql("""
 			SELECT * FROM expense
 			WHERE team_id = %s AND season_id = %s ORDER BY expense_date""", team, season),
