@@ -1,5 +1,7 @@
-{# Race calendar -#}
 {% extends 'base.html' %}
 {% from '_ui.html' import grid with context %}
 {% block title %}Race calendar{% endblock %}
-{% block content %}{{ grid('Rounds',[('round_no','Round'),('track_name','Circuit'),('race_date','Date'),('status','Status')],races,'race') }}{% endblock %}
+{% block section %}{% if role=='steward' %}Select a round to review results and penalties.{% else %}Completed rounds stay provisional until stewards finalize them.{% endif %}{% endblock %}
+{% block content %}
+{{ grid('Rounds',[('round_no','Round'),('track_name','Circuit'),('race_date','Date'),('status','Status')],races,'race',steward=role=='steward') }}
+{% endblock %}

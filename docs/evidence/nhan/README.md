@@ -35,8 +35,8 @@ return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
 
 - There are five accounts: one for each role and `rlms_auth` for login.
 - Stewards add penalties and finalize races only through procedures.
-- The new view `v_final_penalties` hides penalties until the race is finalized. The database now has 12 views.
-- Test: 26 of 26 checks passed (6 allowed, 20 refused).
+- The new view `v_final_penalties` hides penalties until the race is finalized. The view `v_race_entries` shows stewards the drivers under contract without their salaries. The database now has 13 views.
+- Test: 29 of 29 checks passed (8 allowed, 21 refused). The screenshot shows the first run, with 26 checks.
 - Known gap: the steward account can set `race.status` to `finalized` without the procedure. The website never does this.
 
 Code: `db/08_roles.sh`. Screenshot: `04-accounts.png`.
@@ -48,16 +48,16 @@ GRANT EXECUTE ON PROCEDURE sp_finalize_race  TO rlms_steward;
 
 ## 5.6 Environment and configuration (Khanh)
 
-- All passwords and the secret key are in `.env`, which Git ignores.
-- `.env.example` lists the names without values.
+- All passwords and the secret key are in `docker/.env`, which Git ignores.
+- `docker/.env.example` lists the names without values.
 - Docker Compose stops with a message if a value is missing.
 - The web container never receives the MySQL root password.
 - The database port is not published, and the website is reachable only from the same computer.
 
-Code: `docker-compose.yml`. Output: `git check-ignore .env` prints `.env`.
+Code: `docker/docker-compose.yml`. Output: `git check-ignore docker/.env` prints `docker/.env`.
 
 ```yaml
-SECRET_KEY: ${SECRET_KEY:?copy .env.example to .env and fill it in}
+SECRET_KEY: ${SECRET_KEY:?copy docker/.env.example to docker/.env and fill it in}
 ```
 
 ## 6.1 Overview (Tam)
@@ -78,7 +78,7 @@ run(g.db, 'SET @app_user_id = %s', g.user.get('user_id'))
 ## 6.2 User access (Tam)
 
 - Standings, calendar and race pages need no login.
-- After login, stewards see the calendar, managers their team and admins the drivers.
+- After login, stewards see race control, managers their team and admins the overview.
 - `require_role` protects every other page and returns error 403.
 - The role is read again on each request, so a change takes effect immediately.
 - A manager's team comes from the account, never from the address.
@@ -92,13 +92,13 @@ if g.user.get('role') not in roles:
 
 ## 7.2 Deployment (Khanh)
 
-- `docker compose up --build` starts both services.
+- `docker compose -f docker/docker-compose.yml up --build` starts both services.
 - MySQL runs `db/01` to `db/08` in order when its volume is empty.
 - The website waits until the database answers a query from `rlms_public`.
 - `flask create-user` creates the first administrator.
 - Tested on Windows with Docker and MySQL 8.4.13.
 
-Code: `docker-compose.yml`. Screenshot: `08-docker-start.png`.
+Code: `docker/docker-compose.yml`. Screenshot: `08-docker-start.png`.
 
 ```yaml
 depends_on:

@@ -3,7 +3,7 @@ import pytest
 from conftest import ACCOUNTS
 
 # The page each role lands on after signing in
-HOME = {"admin": "/admin/drivers", "steward": "/calendar", "manager": "/manager", "public": "/standings"}
+HOME = {"admin": "/admin", "steward": "/steward", "manager": "/manager", "public": "/standings"}
 ERROR = "Invalid username or password"
 
 

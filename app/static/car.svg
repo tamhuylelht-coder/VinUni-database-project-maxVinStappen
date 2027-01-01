@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1134 326">
+	<title>Racing car</title>
+	<defs>
+		<linearGradient id="body" x2="0" y2="1">
+			<stop stop-color="#ffffff"/><stop offset=".5" stop-color="#e4e7ee"/><stop offset="1" stop-color="#9ba1b2"/>
+		</linearGradient>
+		<linearGradient id="pod" x2="0" y2="1">
+			<stop stop-color="#f2f4f8"/><stop offset=".45" stop-color="#c3c8d4"/><stop offset="1" stop-color="#626878"/>
+		</linearGradient>
+		<linearGradient id="dark" x2="0" y2="1">
+			<stop stop-color="#4a4f60"/><stop offset=".3" stop-color="#232631"/><stop offset="1" stop-color="#0b0c11"/>
+		</linearGradient>
+		<linearGradient id="red" x2="0" y2="1">
+			<stop stop-color="#ff5b6b"/><stop offset=".4" stop-color="#ff3347"/><stop offset="1" stop-color="#a81730"/>
+		</linearGradient>
+		<radialGradient id="tire" cx=".42" cy=".25" r=".8">
+			<stop stop-color="#4b505d"/><stop offset=".55" stop-color="#1b1d25"/><stop offset="1" stop-color="#07080b"/>
+		</radialGradient>
+		<radialGradient id="shade"><stop stop-color="#000" stop-opacity=".75"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+		<g id="wheel">
+			<circle r="74" fill="url(#tire)"/>
+			<circle r="73" fill="none" stroke="#5a6070" stroke-opacity=".7" stroke-width="1.5"/>
+			<circle r="49" fill="#0b0c11" stroke="#8b91a1" stroke-width="3"/>
+			<path id="spokes" d="M-4 -12 -9 -44H9L4 -12Z" fill="#555b6b"/>
+			<g fill="#555b6b">
+				<use href="#spokes" transform="rotate(45)"/><use href="#spokes" transform="rotate(90)"/><use href="#spokes" transform="rotate(135)"/>
+				<use href="#spokes" transform="rotate(180)"/><use href="#spokes" transform="rotate(225)"/><use href="#spokes" transform="rotate(270)"/><use href="#spokes" transform="rotate(315)"/>
+			</g>
+			<circle r="15" fill="#232631" stroke="#b1b6c6" stroke-width="2"/>
+			<circle r="6" fill="#ff3347"/>
+		</g>
+	</defs>
+	<ellipse cx="570" cy="298" rx="555" ry="20" fill="url(#shade)"/>
+
+	<!-- Far side -->
+	<g fill="#08090d" stroke="#3b3f4d" stroke-width="2">
+		<circle cx="276" cy="214" r="69"/><circle cx="930" cy="212" r="69"/>
+	</g>
+
+	<!-- Rear wing -->
+	<path d="M962 176 1000 96H1018L996 190Z" fill="url(#dark)"/>
+	<path d="M985 62Q1040 50 1104 54V72Q1045 70 988 84Z" fill="url(#red)"/>
+	<path d="M1000 50H1106Q1114 50 1114 58V130Q1112 160 1078 176L1046 190H1012L1026 130Q1030 112 1012 104L994 98Z" fill="url(#dark)" stroke="#5f6576" stroke-width="2"/>
+	<path d="M1000 50H1106Q1114 50 1114 58V72H996Z" fill="url(#red)"/>
+
+	<!-- Floor and diffuser -->
+	<path d="M318 262 372 250H985L1052 222 1070 232 1040 276H352Z" fill="url(#dark)" stroke="#4b5060" stroke-width="2"/>
+	<path d="M352 276H1040L1035 283H366Z" fill="#a81730"/>
+
+	<!-- Front wing -->
+	<path d="M30 262 150 246 196 262 190 282H52Q34 280 30 262Z" fill="url(#dark)" stroke="#5f6576" stroke-width="2"/>
+	<path d="M34 258Q96 232 176 234L182 244Q106 246 38 268Z" fill="url(#red)"/>
+	<path d="M24 224Q50 226 62 240L74 284H40Q28 262 24 224Z" fill="url(#dark)" stroke="#5f6576" stroke-width="2"/>
+
+	<!-- Nose, chassis, airbox and engine cover -->
+	<path d="M84 240Q92 222 150 208L330 162Q400 144 462 142L520 148 560 132Q566 70 606 62Q640 58 668 70L830 122Q920 148 1010 160L1016 186Q980 222 930 250H352L300 238 176 246 104 250Q86 250 84 240Z" fill="url(#body)"/>
+	<path d="M84 240Q92 222 150 208L330 162Q400 144 462 142L470 154Q400 158 336 176L160 222Q120 232 104 250Q86 250 84 240Z" fill="url(#red)"/>
+	<path d="M600 63Q640 57 668 70L830 122Q920 148 1010 160L1012 172Q900 162 812 138L664 92Q630 82 596 92Z" fill="url(#red)"/>
+	<path d="M566 128Q572 84 594 78Q606 76 604 92L598 134Z" fill="#0b0c11" stroke="#b1b6c6" stroke-width="2"/>
+
+	<!-- Cockpit, helmet and halo -->
+	<path d="M440 142Q468 134 560 134L572 166Q510 176 462 162Z" fill="#0b0c11"/>
+	<path d="M494 152Q486 104 524 100Q560 100 562 140L558 156Z" fill="#ffc94e"/>
+	<path d="M490 126Q506 116 534 120L532 138 492 141Z" fill="#12141b" stroke="#fff" stroke-opacity=".35"/>
+	<path d="M426 152 452 142Q478 106 526 96L582 92 584 104 530 108Q488 118 464 150L440 164Z" fill="url(#dark)" stroke="#8b91a1" stroke-width="2"/>
+
+	<!-- Sidepod -->
+	<path d="M540 182Q556 164 610 164L760 168Q880 176 968 214L930 250H574Q548 222 540 182Z" fill="url(#pod)"/>
+	<path d="M540 182Q556 164 606 164L598 214Q574 214 556 220Q544 200 540 182Z" fill="#0b0c11" stroke="#8b91a1" stroke-width="2"/>
+	<path d="M622 196Q770 190 944 234L930 250H800Q720 214 622 212Z" fill="url(#red)"/>
+	<path d="M574 250Q640 222 720 226Q770 230 800 250Z" fill="url(#dark)"/>
+	<g fill="#232631"><path d="M700 128 722 134 716 146 694 140ZM736 138 758 144 752 156 730 150ZM772 148 794 153 788 164 766 160Z"/></g>
+
+	<!-- Bargeboard and mirror -->
+	<path d="M386 190 456 184 500 250H410Z" fill="url(#dark)" stroke="#4b5060" stroke-width="2"/>
+	<path d="M470 168 492 158 520 160 518 174 474 176Z" fill="url(#red)"/>
+
+	<!-- Suspension -->
+	<path d="M262 206 404 172M262 220 412 196M262 238 410 232M952 200 842 176M952 222 846 226" fill="none" stroke="#0b0c11" stroke-width="9" stroke-linecap="round"/>
+	<path d="M262 206 404 172M262 220 412 196M262 238 410 232M952 200 842 176M952 222 846 226" fill="none" stroke="#5f6576" stroke-width="3" stroke-linecap="round"/>
+	<use href="#wheel" x="254" y="220"/><use href="#wheel" x="954" y="220"/>
+</svg>

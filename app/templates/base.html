@@ -1,46 +1,75 @@
-{# Page layout -#}
-{% from '_ui.html' import csrf with context %}
+{# Shared league navigation and page heading #}
+{% from '_ui.html' import csrf, season_picker, icon with context %}
 {% set role = current_user.role|default('public',true) %}
+{% set championship = request.path == '/standings' %}
+{% set selected = season|default(race.season_id if race is defined else none) %}
 <!doctype html>
-<html lang="en">
+<html lang="en" data-bs-theme="dark">
 <head>
-	<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width,initial-scale=1">
 	<title>{% block title %}Standings{% endblock %} · RLMS</title>
+	<link rel="icon" href="{{ url_for('static',filename='flag.svg') }}" type="image/svg+xml">
+	<link rel="preload" href="{{ url_for('static',filename='vendor/exo-2.woff2') }}" as="font" type="font/woff2" crossorigin>
 	<link rel="stylesheet" href="{{ url_for('static',filename='vendor/bootstrap.min.css') }}">
 	<link rel="stylesheet" href="{{ url_for('static',filename='css/league.css') }}">
 	<script defer src="{{ url_for('static',filename='vendor/bootstrap.bundle.min.js') }}"></script>
+	{% if championship or request.path in ['/manager','/steward/cost-cap'] %}
 	<script defer src="{{ url_for('static',filename='vendor/chart.umd.min.js') }}"></script>
+	{% endif %}
 	<script defer src="{{ url_for('static',filename='js/league.js') }}"></script>
 </head>
 <body>
-
-{# Navigation -#}
-<nav class="navbar navbar-expand-lg navbar-dark"><div class="container-xl">
-	<a class="navbar-brand" href="/standings"><i class="flag"></i> RLMS</a>
-	<button type="button" class="navbar-toggler" data-bs-toggle="collapse" data-bs-target="#nav" aria-controls="nav" aria-expanded="false" aria-label="Toggle navigation"><span class="navbar-toggler-icon"></span></button>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="navbar navbar-expand-lg" aria-label="Main"><div class="wrap">
+	<a class="navbar-brand" href="/standings" aria-label="RLMS standings">
+		<svg aria-hidden="true" viewBox="0 0 54 32"><path fill="currentColor" d="M0 31 16 1h10L10 31zm15 0L31 1h9L24 31zm14 0L45 1h9L38 31Z"/></svg>RLMS
+	</a>
+	<button type="button" class="navbar-toggler" data-bs-toggle="collapse" data-bs-target="#nav" aria-controls="nav" aria-expanded="false" aria-label="Toggle navigation">{{ icon('menu') }}</button>
 	<div class="collapse navbar-collapse" id="nav">
 		<div class="navbar-nav me-auto">
 		{% set links=[('/standings','Standings'),('/calendar','Race calendar')] %}
-		{% if role=='steward' %}{% set links=links+[('/steward/cost-cap','Cost cap')] %}
+		{% if role=='steward' %}{% set links=[('/steward','Race control')]+links+[('/steward/cost-cap','Cost cap')] %}
 		{% elif role=='manager' %}{% set links=links+[('/manager','My team')] %}
-		{% elif role=='admin' %}{% set links=links+[('/admin/drivers','Records'),('/admin/audit','Audit log')] %}{% endif %}
-		{% for href,label in links %}<a class="nav-link" href="{{ href }}" {% if request.path==href %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+		{% elif role=='admin' %}{% set links=[('/admin','Overview'),('/admin/drivers','Records')]+links+[('/admin/audit','Audit log')] %}{% endif %}
+		{% for href,label in links %}
+			{% set here = request.path == href or (href==('/steward' if role=='steward' else '/calendar') and '/races/' in request.path and not request.path.startswith('/admin/')) or (label=='Records' and request.path.startswith('/admin/') and request.path!='/admin/audit') %}
+			<a class="nav-link" href="{{ href }}{% if selected and not href.startswith('/admin') and href!='/steward' %}?season_id={{ selected }}{% endif %}" {% if here %}aria-current="{{ 'page' if request.path==href else 'location' }}"{% endif %}>{{ label }}</a>
+		{% endfor %}
 		</div>
 		{% if current_user and current_user.username %}
 			<span class="identity">{{ current_user.username }} · {{ role|title }}</span>
-			<form action="/logout" method="post">{{ csrf() }}<button class="btn btn-outline-light btn-sm">Sign out</button></form>
-		{% else %}<a class="btn btn-light btn-sm" href="/login">Sign in</a>{% endif %}
+			<form action="/logout" method="post">{{ csrf() }}<button class="btn btn-outline-dark">{{ icon('exit') }} Sign out</button></form>
+		{% elif request.path!='/login' %}<a class="btn btn-outline-dark" href="/login">{{ icon('user') }} Sign in</a>{% endif %}
 	</div>
 </div></nav>
-
-{# Page content -#}
-<main class="container-xl">
+<main id="main">
 	{% for kind,msg in get_flashed_messages(with_categories=true) %}
-	<div class="alert alert-{{ 'success' if kind=='success' else 'danger' }}" role="alert">{{ msg }}</div>
+	<div class="wrap"><div class="alert alert-{{ 'success' if kind=='success' else 'danger' }}" role="alert">{{ msg }}</div></div>
 	{% endfor %}
-	<header><div><div class="eyebrow">{% block section %}Racing League Management System{% endblock %}</div>
-		<h1>{{ self.title() }}</h1></div><div class="actions">{% block actions %}{% endblock %}</div>
-	</header>
-	{% block content %}{% endblock %}
+	<header class="{{ 'championship' if championship else 'page-head' }}"><div class="wrap">
+		<div class="heading">
+			<h1>{{ self.title() }}</h1>
+			{% set subtitle %}{% block section %}{% endblock %}{% endset %}
+			{% if subtitle %}<p>{{ subtitle }}</p>{% endif %}
+			{% if championship %}
+			<div class="season-line">
+				{{ season_picker(seasons, selected, true) }}
+				{% if progress %}<a href="/calendar?season_id={{ selected }}">{{ progress.finalized }} of {{ progress.rounds }} rounds finalized {{ icon('arrow') }}</a>{% endif %}
+			</div>
+			{% endif %}
+		</div>
+		{% if championship %}
+		<img class="car" src="{{ url_for('static',filename='car.svg') }}" width="1134" height="326" alt="">
+		{% else %}
+		<div class="actions">
+			{% if seasons %}{{ season_picker(seasons, selected) }}{% endif %}
+			{% block actions %}{% endblock %}
+		</div>
+		{% endif %}
+	</div></header>
+	<div class="wrap content">{% block content %}{% endblock %}</div>
 </main>
-</body></html>
+<footer class="wrap">RLMS · Racing League Management System <span>Fictional league data</span></footer>
+</body>
+</html>

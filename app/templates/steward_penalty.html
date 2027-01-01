@@ -1,19 +1,43 @@
-{# Penalty decisions -#}
+{# Step 2: drivers in provisional order and penalty form -#}
 {% extends 'base.html' %}
-{% from '_ui.html' import grid,drivers_list,race_links with context %}
-{% block title %}Penalties{% endblock %}
-{% block section %}Steward · {{ race.track_name }} · {{ race.status }}{% endblock %}
-{% block actions %}{{ race_links(race) }}{% endblock %}
-{% block content %}{% if race.status!='finalized' %}
-<form class="panel" method="post">{{ csrf() }}<h2>Record a decision</h2>
-<div class="fields">{{ drivers_list(drivers) }}
-<label>Time penalty (s)<input type="number" class="form-control" name="time_penalty_s" value="0" min="0" max="32767" required></label>
-<label>Penalty points<input type="number" class="form-control" name="penalty_points" value="0" min="0" max="12" required></label>
-<label>Reason<input class="form-control" name="description" maxlength="255" required></label>
-<label><input type="checkbox" class="form-check-input" name="is_dsq" value="1"> Disqualify driver</label>
-</div><button class="btn btn-dark" name="action" value="penalty">Record penalty</button></form>
+{% from '_ui.html' import csrf,grid,race_links,entry with context %}
+{% block title %}{{ race.track_name }}{% endblock %}
+{% block section %}Round {{ race.round_no }} · {{ race.race_date }} · {{ race.status|title }}{% endblock %}
+{% block content %}
+{{ race_links(race,steps) }}
+{% if race.status=='finalized' %}
+<p class="panel">Results and penalties are locked. <a href="/races/{{ race.race_id }}">View final classification</a></p>
+{% elif not drivers %}
+<p class="panel">Record a driver’s result before issuing a penalty. <a href="/steward/races/{{ race.race_id }}/results">Enter results</a></p>
+{% else %}
+<div class="workbench">
+<section class="panel"><h2>Provisional order</h2>
+	<p class="note">Choose the driver who gets the penalty. Active penalty points are on the right.</p>
+	<ul class="entries ranked">
+	{% for row in drivers %}{{ entry(row,row.driver_id==chosen,'?driver_id=%s#entry'|format(row.driver_id),'%s of 12'|format(row.active_points),'' if row.status=='finished' else row.status) }}{% endfor %}
+	</ul>
+</section>
+{% set driver=drivers|selectattr('driver_id','equalto',chosen)|first %}
+<form class="panel" method="post" id="entry" data-penalty {% if driver %}data-name="{{ driver.driver_name }}" data-points="{{ driver.active_points }}" data-banned="{{ driver.next_ban or '' }}"{% endif %}>{{ csrf() }}
+	<h2>{{ driver.driver_name if driver else 'Record a penalty' }}</h2>
+	<p class="note" role="status" id="consequence">{% if driver %}{{ driver.active_points }} of 12 active points.{% if driver.next_ban %} Already banned from {{ driver.next_ban }}.{% else %} At 12 the driver misses the next race.{% endif %}{% else %}Choose a driver from the list.{% endif %}</p>
+	<div class="fields">
+		<label class="full">Driver<select name="driver_id" class="form-select" required data-reload>
+			<option value="">Choose a driver</option>
+			{% for row in drivers %}<option value="{{ row.driver_id }}" {% if row.driver_id==chosen %}selected{% endif %}>{{ row.driver_name }}</option>{% endfor %}
+		</select></label>
+		<label class="full">Reason<input class="form-control" name="description" value="{{ values.description or '' }}" maxlength="255" required></label>
+		<label>Time penalty (s)<input type="number" class="form-control" name="time_penalty_s" value="{{ values.time_penalty_s or 0 }}" min="0" max="32767" required></label>
+		<label>Penalty points<input type="number" class="form-control" name="penalty_points" value="{{ values.penalty_points or 0 }}" min="0" max="12" required aria-describedby="consequence"></label>
+	</div>
+	<div class="actions"><label class="check"><input type="checkbox" class="form-check-input" name="is_dsq" value="1" {% if values.is_dsq %}checked{% endif %}> Disqualify driver</label>
+	<button type="submit" class="btn btn-dark" name="action" value="penalty">Record penalty</button></div>
+</form>
+</div>
 {% endif %}
-{{ grid('Decisions',[('driver_name','Driver'),('description','Reason'),('time_penalty_s','Seconds'),('penalty_points','Points'),('is_dsq','DSQ')],penalties) }}
-{% if race.status=='completed' %}<form class="actions" method="post" data-confirm="Finalize this race? This locks results and penalties.">{{ csrf() }}
-<button class="btn btn-danger" name="action" value="finalize">Finalize race</button>Results and penalties will be locked.</form>{% endif %}
+{{ grid('Penalties in this race',[('driver_name','Driver'),('description','Reason'),('time_penalty_s','Seconds'),('penalty_points','Points'),('is_dsq','DSQ')],penalties) }}
+{% if race.status=='completed' and drivers %}
+<section class="panel lock"><div><h2>Next step</h2><p>Check the provisional order, then lock the race.</p></div>
+<a class="btn btn-dark" href="/races/{{ race.race_id }}">Review and finalize</a></section>
+{% endif %}
 {% endblock %}

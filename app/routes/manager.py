@@ -14,11 +14,12 @@ bp = Blueprint('manager', __name__)
 @require_role('manager')
 def overview():
 	team = g.user['team_id']
-	season = current_season(get_seasons())
+	seasons = get_seasons()
+	season = current_season(seasons)
 	cap = first('SELECT * FROM v_cost_cap_status WHERE team_id = %s AND season_id = %s', team, season)
 	if not cap:
 		abort(404)  # no such season
-	return show('manager', cap=cap,
+	return show('manager', cap=cap, season=season, seasons=seasons,
 		expenses=sql("""
 			SELECT * FROM expense
 			WHERE team_id = %s AND season_id = %s ORDER BY expense_date""", team, season),
@@ -27,10 +28,11 @@ def overview():
 			FROM contract c JOIN driver d USING (driver_id)
 			WHERE team_id = %s ORDER BY start_date""", team),
 		laps=sql("""
-			SELECT l.*, d.name AS driver_name
+			SELECT l.*, d.name AS driver_name, r.round_no, t.name AS track_name
 			FROM race_result rr
 			JOIN race r USING (race_id)
 			JOIN lap l USING (race_id, driver_id)
 			JOIN driver d USING (driver_id)
+			JOIN track t USING (track_id)
 			WHERE rr.team_id = %s AND r.season_id = %s
-			ORDER BY l.race_id, l.driver_id, l.lap_no""", team, season))
+			ORDER BY r.round_no, l.driver_id, l.lap_no""", team, season))

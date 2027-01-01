@@ -1,0 +1,17 @@
+{# What needs attention, and the latest changes -#}
+{% extends 'base.html' %}
+{% from '_ui.html' import grid,admin_nav,icon with context %}
+{% block title %}Overview{% endblock %}
+{% block section %}{{ tasks|length }} {{ 'item needs' if tasks|length==1 else 'items need' }} attention{% endblock %}
+{% block actions %}
+{% for name in ['driver','contract','expense','race'] %}<a class="btn btn-outline-dark" href="/admin/{{ name }}s/new">{{ icon('plus') }} {{ name|title }}</a>{% endfor %}
+{% endblock %}
+{% block content %}
+{{ admin_nav() }}
+<section class="panel"><h2>Needs attention</h2>
+{% if tasks %}<ul class="entries tasks">
+	{% for name,detail,action,href in tasks %}<li><span><b>{{ name }}</b><small>{{ detail }}</small></span><a class="open" href="{{ href }}">{{ action }}<span class="visually-hidden">: {{ name }}</span> {{ icon('arrow') }}</a></li>{% endfor %}
+</ul>{% else %}<p class="empty">Line-ups, contracts and budgets are in order.</p>{% endif %}
+</section>
+{{ grid('Latest changes',[('changed_at','Time'),('who','User'),('action','Action'),('table_name','Type'),('record','Record'),('changes','Changes')],changes) }}
+{% endblock %}

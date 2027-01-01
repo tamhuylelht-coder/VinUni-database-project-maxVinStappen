@@ -1,12 +1,30 @@
 {# Race classification -#}
 {% extends 'base.html' %}
-{% from '_ui.html' import grid,race_links with context %}
+{% from '_ui.html' import csrf,grid,race_links,icon with context %}
 {% block title %}{{ race.track_name }}{% endblock %}
-{% block section %}Round {{ race.round_no }} · {{ race.race_date }} · {{ race.status }}{% endblock %}
-{% block actions %}{% if role=='steward' %}{{ race_links(race) }}{% endif %}{% endblock %}
+{% block section %}Round {{ race.round_no }} · {{ race.race_date }} · {{ race.status|title }}{% endblock %}
 {% block content %}
-{{ grid('Classification',[('position','Pos'),('driver_name','Driver'),('team_name','Team'),('status','Status'),('laps_completed','Laps'),('adjusted_time_ms','Time (ms)'),('points','Points')],rows) }}
-{{ grid('Fastest laps',[('driver_name','Driver'),('lap_no','Lap'),('lap_time_ms','Time (ms)')],fastest) }}
+{% if steps %}
+{{ race_links(race,steps) }}
+{% if race.status!='finalized' %}
+<section class="panel lock">
+	<div><h2>{{ 'Ready to finalize' if race.status=='completed' and rows and not steps.missing else 'Before you finalize' }}</h2>
+	<ul class="checks">
+		<li class="{{ 'done' if race.status=='completed' }}">{{ icon('check' if race.status=='completed' else 'alert') }}{{ 'Race completed' if race.status=='completed' else 'Mark the race completed in step 1' }}</li>
+		<li class="{{ 'done' if rows and not steps.missing }}">{{ icon('check' if rows and not steps.missing else 'alert') }}<span>{% if steps.missing %}No result yet: {{ steps.missing|join(', ') }}{% elif rows %}All {{ steps.recorded }} results recorded{% else %}No results recorded{% endif %}</span></li>
+		<li class="done">{{ icon('check') }}<span>{{ steps.penalties }} {{ 'penalty' if steps.penalties==1 else 'penalties' }} applied to the order below</span></li>
+	</ul></div>
+	{% if race.status=='completed' and rows %}
+	<form method="post" action="/steward/races/{{ race.race_id }}/penalties" data-confirm="Finalize round {{ race.round_no }} at {{ race.track_name }}?{% if steps.missing %} {{ steps.missing|length }} drivers have no result.{% endif %} This publishes the penalties and permanently locks the race.">{{ csrf() }}
+		<button type="submit" class="btn btn-danger" name="action" value="finalize">Finalize race</button></form>
+	{% endif %}
+</section>
+{% endif %}
+{% elif race.status!='finalized' %}
+<p class="choice-note mb-3">{{ 'Provisional results may change. Points count toward the championship after finalization.' if rows else 'No results yet. Check back after the race.' }}</p>
+{% endif %}
+{{ grid('Classification',[('position','Pos'),('driver_name','Driver'),('team_name','Team'),('status','Status'),('laps_completed','Laps'),('adjusted_time_ms','Time'),('points','Points')],rows) }}
+{{ grid('Fastest laps',[('driver_name','Driver'),('lap_no','Lap'),('lap_time_ms','Time')],fastest) }}
 {% if race.status=='finalized' %}
 {{ grid('Final decisions',[('driver_name','Driver'),('description','Reason'),('time_penalty_s','Seconds'),('penalty_points','Penalty points'),('is_dsq','DSQ')],penalties) }}
 {% endif %}{% endblock %}

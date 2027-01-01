@@ -1,0 +1,13 @@
+{# One driver, team, season, track or race with everything connected to it -#}
+{% extends 'base.html' %}
+{% from '_ui.html' import grid,admin_nav,delete_box with context %}
+{% block title %}{{ title }}{% endblock %}
+{% block actions %}{% if row.locked %}<span class="tag finalized">Finalized and locked</span>{% else %}<a class="btn btn-dark" href="/admin/{{ entity }}/{{ row.id }}/edit">Edit {{ entity[:-1] }}</a>{% endif %}{% endblock %}
+{% block content %}
+{{ admin_nav(entity) }}
+<section class="panel"><dl class="facts">
+{% for name,value,href in facts %}<div><dt>{{ name }}</dt><dd>{% if href %}<a href="{{ href }}">{{ value }}</a>{% else %}{{ value }}{% endif %}</dd></div>{% endfor %}
+</dl></section>
+{% for label,columns,rows,edit,add in sections %}{{ grid(label,columns,rows,edit=edit or '',add=add,back=request.path) }}{% endfor %}
+{% if not row.locked %}{{ delete_box(entity,row.id,title,used) }}{% endif %}
+{% endblock %}

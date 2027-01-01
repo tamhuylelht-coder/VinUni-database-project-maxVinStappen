@@ -1,9 +1,8 @@
-{# Records -#}
 {% extends 'base.html' %}
-{% from '_ui.html' import grid with context %}
+{% from '_ui.html' import grid,admin_nav,icon with context %}
 {% block title %}{{ title }}{% endblock %}
-{% block section %}Administration · Records{% endblock %}
-{% block actions %}<a class="btn btn-dark" href="{{ request.path }}/new">Add record</a>{% endblock %}
+{% block actions %}<a class="btn btn-dark" href="/admin/{{ entity }}/new">{{ icon('plus') }} Add {{ entity[:-1] }}</a>{% endblock %}
 {% block content %}
-<nav class="actions mb-3" aria-label="Record types">{% for entity in ['seasons','tracks','races','teams','drivers','contracts','expenses','users'] %}<a href="/admin/{{ entity }}">{{ entity|title }}</a>{% endfor %}</nav>
-{{ grid('All records',columns,rows,'admin') }}{% endblock %}
+{{ admin_nav(entity) }}
+{{ grid('All '~entity,columns,rows,'admin',edit=entity) }}
+{% endblock %}

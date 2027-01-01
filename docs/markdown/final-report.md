@@ -18,7 +18,7 @@
 
 ![VinUniversity](../report/figures/vinuni.png)
 
-College of Engineering and Computer Science, VinUniversity, December 27, 2026
+College of Engineering and Computer Science, VinUniversity, January 1, 2027
 
 ## 1 Motivation & Problem Definition
 
@@ -65,7 +65,7 @@ Functional requirements describe what the database must do for the league. In RL
 The database shall support the management of all league records:
 
 - Create, read, update and delete seasons, tracks, races, teams, drivers, contracts, expenses and users
-- Search, filter and sort these records through parameterized SQL
+- Search, filter and sort these records on the website, with parameterized SQL for every query
 
 ##### Race Results and Standings (FR2)
 
@@ -261,7 +261,7 @@ Three decisions need further justification:
 
 Table 2.3 summarizes the SQL constructs that turn the ERD into a MySQL schema. The database statements set one character encoding for all text, and strict SQL mode rejects invalid values instead of adjusting them silently. All tables use InnoDB, which provides transactions and foreign-key checks [4].
 
-**Table 2.3: SQL Constructs Used in the RLMS Database Schema (\* implementation milestone)**
+**Table 2.3: SQL Constructs Used in the RLMS Database Schema**
 
 | Category | Statements Used | Details |
 | --- | --- | --- |
@@ -270,14 +270,14 @@ Table 2.3 summarizes the SQL constructs that turn the ERD into a MySQL schema. T
 | Constraints | `FOREIGN KEY`, `UNIQUE`, `CHECK`, `NOT NULL`, `ENUM` | 18 foreign keys, 10 unique keys and 21 `CHECK` constraints |
 | Indexes | `CREATE INDEX` | Three composite indexes for laps, penalties and expenses |
 | Partitions | `PARTITION BY RANGE` | A partitioned copy of the `lap` table for performance tests |
-| Views | `CREATE VIEW` | Five views for results and league rules, six views for reports, and one view that limits public access to penalties |
-| Procedures\* | `CREATE PROCEDURE` | Recording a penalty, finalizing a race and scheduling a race |
-| Triggers\* | `CREATE TRIGGER` | Contract rules, banned drivers, locks on finalized races and audit logging |
-| Accounts and grants\* | `CREATE USER`, `GRANT` | One account per role and one for login, each with only the rights it needs |
+| Views | `CREATE VIEW` | Five views for results and league rules, six views for reports, and two views that limit access to penalties and contracts |
+| Procedures | `CREATE PROCEDURE` | Recording a penalty, finalizing a race and scheduling a race |
+| Triggers | `CREATE TRIGGER` | Contract rules, banned drivers, locks on finalized races and audit logging |
+| Accounts and grants | `CREATE USER`, `GRANT` | One account per role and one for login, each with only the rights it needs |
 
 The complete scripts are kept in the project repository, in the folder `db`. The scripts were run in order on an empty MySQL 8.4 server without errors, and all resulting columns match the ERD.
 
-The constructs marked with an asterisk belong to the implementation milestone. They are listed here because the table design already prepares for them. For example, `race.status` allows a trigger to recognize a finalized race, and `audit_log` is ready to receive rows from audit triggers.
+The tables support the procedures, triggers and accounts built on them. For example, `race.status` allows a trigger to recognize a finalized race, and `audit_log` receives its rows from the audit triggers. Sections 3.4, 3.5 and 5.4 describe these objects.
 
 ### 2.5 Design Rationale
 
@@ -366,7 +366,7 @@ Some columns stay empty by design because their value is not known at first. A f
 | `expense.category` | staff, aerodynamics, power_unit, logistics, marketing, driver_salary |
 | `app_user.role` | public, steward, manager, admin |
 
-A `CHECK` constraint can examine only one row. Rules that compare several rows, such as overlapping contracts or the limit of two race drivers, will therefore be enforced by triggers.
+A `CHECK` constraint can examine only one row. Rules that compare several rows, such as overlapping contracts or the limit of two race drivers, are therefore enforced by triggers.
 
 ### 3.3 Views
 
@@ -408,11 +408,20 @@ Table 3.6 describes the six views that supply the reports and charts.
 | `v_avg_pit_stop_by_team` | Pit stops per team and season | lap, race_result, race | pit_stops, avg_pit_ms |
 | `v_teammate_comparison` | Teammates compared in each finalized race | race_result, race | final_pos_a, final_pos_b, quali_gap_ms |
 
+The website shows the fastest laps and the average pit stops. The expense totals and the teammate comparison have no page yet and are read directly in MySQL.
+
+#### Limited Access
+
+Two more views, created with the accounts in `db/08_roles.sh`, show part of a table that a role may not read in full:
+
+- `v_final_penalties` returns only the penalties of finalized races, for the public pages.
+- `v_race_entries` returns the drivers with a contract on race day without their salaries, for the stewards.
+
 ### 3.4 Procedures
 
-Some rules need several changes that must succeed or fail together. RLMS will place them in stored procedures that run as one transaction. Table 3.7 shows the planned procedures.
+Some rules need several changes that must succeed or fail together. RLMS places them in stored procedures that run as one transaction. Table 3.7 shows the procedures.
 
-**Table 3.7: Planned Stored Procedures**
+**Table 3.7: Stored Procedures**
 
 | Procedure | Purpose | Requirement |
 | --- | --- | --- |
@@ -420,23 +429,59 @@ Some rules need several changes that must succeed or fail together. RLMS will pl
 | `sp_finalize_race` | Saves the final positions, marks the bans of the race as served and sets the race to finalized | FR6 |
 | `sp_schedule_race` | Checks the round, track and date of a new race and returns a readable message if one is already used | FR3 |
 
-*[To be completed by Tam: final parameters, code excerpts and test results.]*
+The procedures take the following parameters. `OUT` parameters return values to the caller.
+
+- `sp_schedule_race`: season, track, round and date; returns the new race ID.
+- `sp_record_penalty`: race, driver, issuing user, reason, seconds, penalty points and disqualification; returns the penalty ID and, if a ban was created, the ban ID.
+- `sp_finalize_race`: race.
+
+The excerpt below from `sp_record_penalty` decides whether a ban is due. A driver with a scheduled ban does not receive a second one:
+
+```sql
+IF v_points >= 12 AND NOT EXISTS (
+  SELECT 1 FROM driver_ban b
+  JOIN penalty p ON b.penalty_id = p.penalty_id
+  WHERE p.driver_id = p_driver
+    AND b.status = 'scheduled'
+) THEN
+```
+
+The ban applies to the next race that is not finalized and in which the driver has no result yet. If no such race exists, the procedure rejects the penalty and saves nothing.
+
+The tests confirmed that a repeated round, track or date is rejected, that 12 points ban the driver from the next race, that a scheduled race cannot be finalized, and that a time penalty changes the final order.
 
 ### 3.5 Triggers
 
-Triggers will enforce the rules that compare a new row with existing rows. They apply to every change, including changes made outside the web application. Table 3.8 shows the planned triggers by purpose.
+Triggers enforce the rules that compare a new row with existing rows. They apply to every change, including changes made outside the web application. Table 3.8 shows the 27 triggers by purpose.
 
-**Table 3.8: Planned Database Triggers**
+**Table 3.8: Database Triggers**
 
 | Trigger Group | Tables | Purpose |
 | --- | --- | --- |
 | Contract rules | contract | Rejects overlapping contracts and a third race driver |
 | Banned drivers | race_result | Rejects a driver who is banned from the race |
-| Result locks | race_result, penalty | Rejects changes after the race is finalized |
+| Result locks | race_result, penalty, race | Rejects changes after the race is finalized |
 | Audit logging | race_result, penalty, contract, expense, app_user | Writes each change to the audit log |
 | Audit protection | audit_log | Rejects updates and deletes on the log |
 
-*[To be completed by Tam: trigger names, code excerpts and test results.]*
+The names show the table and the event, for example `trg_contract_bi` for *before insert* on `contract`. Contracts have two triggers, results and penalties have three each, and finalized races have two. Fifteen triggers write the audit log and two protect it.
+
+The excerpt below from `trg_result_bi` rejects a banned driver. The message is shown to the user:
+
+```sql
+IF EXISTS (
+  SELECT 1 FROM driver_ban b
+  JOIN penalty p ON p.penalty_id = b.penalty_id
+  WHERE b.banned_race_id = NEW.race_id
+    AND p.driver_id = NEW.driver_id
+  FOR SHARE
+) THEN
+  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT =
+    'This driver is banned from this race';
+END IF;
+```
+
+The tests confirmed that overlapping contracts and a third race driver are rejected while a reserve driver is accepted. Results and penalties of a finalized race could not be updated or deleted, one insert, update and delete of an expense created three audit rows, and the audit log itself could not be changed.
 
 ## 4 Performance Tuning
 
@@ -588,19 +633,20 @@ The application checks the role of the user before it opens a protected page. Th
 | --- | --- | --- |
 | `rlms_auth` | Login | Reads five columns of `app_user`, including the password hash |
 | `rlms_public` | Public pages | Reads the calendar, results, standings and the penalties of finalized races |
-| `rlms_steward` | Race decisions | Public rights; reads penalties, bans and the cost cap; enters results; runs `sp_record_penalty` and `sp_finalize_race` |
+| `rlms_steward` | Race decisions | Public rights; reads penalties, bans, active penalty points, race line-ups and the cost cap; enters results; runs `sp_record_penalty` and `sp_finalize_race` |
 | `rlms_manager` | Team overview | Public rights; reads expenses, contracts, laps and the cost cap |
 | `rlms_admin` | Records | Reads all tables; edits seasons, tracks, races, teams, drivers, contracts, expenses and users; runs `sp_schedule_race` |
 
-Three details limit the rights further:
+Four details limit the rights further:
 
 - **Procedures:** A steward cannot insert a penalty directly. The procedure is the only way, so the ban rule is always applied.
 - **Columns:** Stewards have no right to write `race_result.final_pos`, and the administrator has no right to write `race.status`.
 - **Public penalties:** The view `v_final_penalties` returns only the penalties of finalized races. The public account cannot read the `penalty` table.
+- **Line-ups:** The view `v_race_entries` shows stewards which drivers have a contract on race day. It leaves out salaries, and stewards cannot read the `contract` table.
 
 All values reach MySQL through prepared statements. The statement and its values are sent separately, so input from a form is never read as SQL. Table and column names cannot be sent this way. They are taken from a fixed list in the code.
 
-The script `tests/nhan/check_roles.py` tests the accounts. It runs 6 statements that must be allowed and 20 that must be refused, such as a public user reading password hashes or an administrator deleting audit records. All 26 checks passed on MySQL 8.4 in Docker.
+The script `tests/nhan/check_roles.py` tests the accounts. It runs 8 statements that must be allowed and 21 that must be refused, such as a public user reading password hashes or an administrator deleting audit records. All 29 checks passed on MySQL 8.4 in Docker.
 
 Two limits remain. MySQL has no row-level security, so the restriction of a manager to one team depends on the application. A steward also needs the right to change `race.status` in order to mark a race as completed. The website uses it only for that step, but the account itself could set a race to finalized without the procedure.
 
@@ -641,9 +687,9 @@ The log has limits:
 
 ### 5.6 Environment and Configuration Security
 
-Passwords and keys are never written in the code. They are read from a file named `.env`, which Git ignores. The repository contains only `.env.example`, which lists the variable names without values. The settings are protected in four ways:
+Passwords and keys are never written in the code. They are read from the file `docker/.env`, which Git ignores. The repository contains only `docker/.env.example`, which lists the variable names without values. The settings are protected in four ways:
 
-- **Separate passwords:** The MySQL root account and the five application accounts each have their own password. A command in `.env.example` fills the file with random values.
+- **Separate passwords:** The MySQL root account and the five application accounts each have their own password. A command in `docker/.env.example` fills the file with random values.
 - **Missing values:** Docker Compose stops with a message if a password or the secret key is missing. The script that creates the accounts also rejects passwords shorter than 12 characters.
 - **Root password:** Only the database container receives it. The web container receives the five application passwords and the secret key.
 - **Network:** The database port is not published, and the website accepts connections only from the computer that runs it.
@@ -658,7 +704,7 @@ RLMS protects its data in several layers, so that one mistake does not open ever
 - **Access:** Protected pages check the role, and each role also connects through its own MySQL account with limited rights.
 - **Input:** Values reach MySQL only through prepared statements.
 - **Accountability:** Triggers record changes to results, penalties, contracts, expenses and users, and no application account can change or delete the log.
-- **Secrets:** Passwords and keys are read from a `.env` file that is not committed, and the database port is not published.
+- **Secrets:** Passwords and keys are read from a `docker/.env` file that is not committed, and the database port is not published.
 
 The main limits are that team managers are separated only by the application, that the steward account could set a race to finalized without the procedure, and that the website uses HTTP.
 
@@ -680,7 +726,7 @@ A request passes through the following steps:
 4. The route runs prepared statements, reads views or calls a procedure.
 5. A template turns the rows into a page, and the connection is closed.
 
-Each request uses a new connection, so the user ID of one request cannot remain for another user. When a trigger or procedure rejects a change, its message is shown on the page. All other database errors are written to the server log, and the user sees only a general message.
+Each request uses a new connection, so the user ID of one request cannot remain for another user. When a trigger or procedure rejects a change, its message is shown on the page. Common constraint errors, such as a name that is already used, have a fixed message in the application. All other database errors are written to the server log, and the user sees only a general message.
 
 ### 6.2 User Access and Authentication
 
@@ -691,9 +737,9 @@ Standings, the race calendar and race pages are open to everyone. All other page
 | Role | First Page | Protected Pages |
 | --- | --- | --- |
 | Public | Standings | None |
-| Steward | Race calendar | Results, penalties, cost cap |
+| Steward | Race control | Race control, results, penalties, cost cap |
 | Team manager | Team overview | Team overview |
-| Admin | Drivers | Records, audit log |
+| Admin | Overview | Overview, records, search, audit log |
 
 A decorator on each protected route names the role that may open it:
 
@@ -706,7 +752,7 @@ def overview():
 
 The team comes from the account of the user and never from the address or a form. Adding another team ID to the address therefore has no effect. Figure 6.2 shows the login page after a failed attempt.
 
-![Login page after a failed attempt](../evidence/nhan/01-login-failed.png)
+![Login page after a failed attempt](../evidence/tam/website/09-login-failed.png)
 
 **Figure 6.2: Login Page After a Failed Attempt**
 
@@ -714,61 +760,142 @@ The browser tests confirmed this behavior. Visitors without a login received err
 
 ### 6.3 Role-Based Dashboard Routing
 
-*[To be completed by Tam: pages of each role with screenshots.]*
+Each role starts on a page that shows its next task. Stewards and administrators work with races, drivers and teams instead of database tables.
+
+**Steward.** Race control in Figure 6.3 lists the rounds that are not finalized, with the next action of each. It also shows active penalty points, coming bans and cost-cap breaches.
+
+![Race control](../evidence/tam/website/01-race-control.png)
+
+**Figure 6.3: First Page of a Steward**
+
+**Administrator.** The overview lists gaps such as an incomplete line-up or a contract that ends soon, followed by the latest changes. Drivers, teams, seasons, tracks and races have their own pages. Figure 6.4 shows a driver with the current team, penalty points, contracts and results.
+
+![Record page of a driver](../evidence/tam/website/06-driver.png)
+
+**Figure 6.4: Record Page of a Driver**
+
+**Team manager.** The overview in Figure 6.5 shows the budget, expenses, contracts, laps and pit stops of one team.
+
+![Team overview](../evidence/tam/website/08-manager.png)
+
+**Figure 6.5: Overview of a Team Manager**
+
+Visitors and public users see the standings, the calendar and the race pages.
 
 ### 6.4 Race Data Entry
 
-*[To be completed by Tam: path of a race result from the form to the database.]*
+The steward opens a round from race control. The entry list in Figure 6.6 contains the drivers with a contract on race day, read from `v_race_entries`. Choosing a driver fills in the team, and a banned driver cannot be chosen.
+
+![Entry list and result form](../evidence/tam/website/02-entry-list.png)
+
+**Figure 6.6: Entry List and Result Form**
+
+A result then takes the following path:
+
+1. The steward enters the status, laps, positions and times. Times are written as `1:12:58.489`.
+2. Flask checks the CSRF token and the role, and converts the times to milliseconds.
+3. A prepared `INSERT` or `UPDATE` runs as `rlms_steward`.
+4. `trg_result_bi` or `trg_result_bu` rejects a banned driver or a finalized race. `CHECK` constraints reject a finished driver without laps or a time.
+5. `trg_audit_race_result_ai` or `_au` writes the change and the user to the audit log.
+6. The page opens the next driver without a result. If the change was rejected, the form keeps its values and shows the reason.
+
+When all results are saved, the steward marks the race as completed. Corrections are possible until it is finalized.
 
 ### 6.5 Penalties, Bans and Finalization
 
-*[To be completed by Tam: sequence from a penalty to a ban and a finalized race.]*
+The demo data contains a driver with 10 active penalty points. Two more points cause a ban, as Figure 6.7 shows before the penalty is saved.
+
+![Warning before a ban](../evidence/tam/website/03-ban-warning.png)
+
+**Figure 6.7: Warning Before a Penalty That Causes a Ban**
+
+1. The steward records the penalty. `sp_record_penalty` saves it, counts the active points and creates a ban for round 10 in the same transaction.
+2. The driver is marked as banned in the entry list of round 10. A result sent anyway is rejected by `trg_result_bi`.
+3. The review page shows missing results, the number of penalties and the provisional order, which already includes the time penalties.
+4. `sp_finalize_race` saves the final positions, marks the bans of this race as served and sets the race to finalized.
+5. From then on triggers reject every change to the results and penalties. The standings include the race, and its penalties become public.
+
+A script repeated these steps through the website and confirmed the ban, the rejected result, the finalized race and the user in the audit log.
 
 ### 6.6 Finance and Cost Cap
 
-*[To be completed by Tam: team expenses and their effect on the constructor standings.]*
+An administrator adds an expense on the page of a team. The view `v_cost_cap_status` adds up the expenses of the season, without marketing and driver salaries, and compares the total with the cap. `v_constructor_standings` subtracts the deduction from the race points. Nothing is copied, so a new expense changes the standings immediately.
+
+Table 6.2 shows the two breaches in the demo data. Both happened in 2025, when the cap was 135,000,000.
+
+**Table 6.2: Effect of the Cost Cap in the 2025 Season**
+
+| Team | Eligible Spending | Over the Cap | Race Points | Deduction | Final Points |
+| --- | --- | --- | --- | --- | --- |
+| Cobalt Works | 139,050,000 | 3% | 22 | 10 | 12 |
+| Ember Motorsport | 147,150,000 | 9% | 105 | 25 | 80 |
+
+Managers see these figures for their own team. Stewards compare all teams.
 
 ### 6.7 Summary
 
-*[To be completed by Tam: summary of the workflow.]*
+Every action follows the same path: the application checks the user and the role, the MySQL account limits the rights, and a procedure, trigger or constraint checks the league rule. The audit log then records changes to results, penalties, contracts, expenses and users. The website explains a rule before the user confirms an action, but the database decides.
 
 ## 7 Testing and Conclusion
 
 ### 7.1 Test Strategy and Results
 
-*[To be completed by Tam: test plan, results and defects found.]*
+The tests cover the rules in the database, the permissions of each role and the complete workflow in a browser. The rule tests start a temporary MySQL server and reload the schema before each case. Every rejected case also checks the exact message. Table 7.1 shows the results of January 1, 2027. No check failed.
+
+**Table 7.1: Test Results**
+
+| Test Suite | Covers | Passed |
+| --- | --- | --- |
+| Rule tests | 19 cases on contracts, calendar, penalties, standings, cost cap and audit log | 30 |
+| Web tests | Login, role access, team isolation, CSRF, rejected forms | 89 |
+| Account checks | Rights of the five MySQL accounts | 29 |
+| Browser workflow | Complete workflow of every role, in groups of checks | 10 |
+| Layout checks | 22 page checks at six widths from 320 to 1440 pixels | 22 |
+| Demo script | Live demo through the website, then a reset | 24 |
+
+Eight defects were recorded and seven are fixed. The most serious one listed a retired driver above the winner of a race that was not finalized yet. The query sorted by `position`, and MySQL used the column of that name in `points_scheme` instead of the calculated position. Other defects concerned usability: rejected forms came back empty, and lists showed ID numbers instead of names. The open defect is the steward permission described in Section 7.3. All cases and defects are in `docs/test_results.md`.
 
 ### 7.2 Deployment
 
-The system starts with Docker Compose on a computer that has only Docker installed. Table 7.1 describes the two services.
+The system starts with Docker Compose on a computer that has only Docker installed. Table 7.2 describes the two services.
 
-**Table 7.1: Docker Services**
+**Table 7.2: Docker Services**
 
 | Service | Image | Task |
 | --- | --- | --- |
-| `db` | `mysql:8.4` | Runs the scripts in the folder `db` in number order on the first start and keeps the data in a volume |
-| `web` | `python:3.12-slim` | Installs the libraries with fixed versions and runs Flask with Gunicorn on port 5000 |
+| `db` | `mysql:8.4` | Runs the scripts in `db` on the first start, keeps data in a volume |
+| `web` | `python:3.12-slim` | Runs Flask with Gunicorn on port 5000, with fixed versions |
 
 The web service waits until the database is ready. The health check logs in as `rlms_public` and reads a table, so it succeeds only after every script has finished. The following steps rebuild the system:
 
-1. Copy `.env.example` to `.env` and fill in the values.
-2. Run `docker compose up --build`.
-3. Create the first administrator with `docker compose exec web flask create-user NAME admin`.
+1. Copy `docker/.env.example` to `docker/.env` and fill in the values.
+2. Run `docker compose -f docker/docker-compose.yml up --build`.
+3. Create the first administrator with `docker compose -f docker/docker-compose.yml exec web flask create-user NAME admin`.
 4. Open `http://localhost:5000/login`.
 
 The first start also loads the demonstration data. Its five accounts, such as `steward` and `manager_cobalt`, use the password that was given to the data generator, so the administrator created in step 3 needs a different name from `admin`.
 
-The command `docker compose down -v` deletes the database, and the next start builds it again from the scripts. The setup was tested on Windows with MySQL 8.4.13. All scripts ran without errors, and the 26 permission checks passed.
+The command `docker compose -f docker/docker-compose.yml down -v` deletes the database, and the next start builds it again from the scripts. The setup was tested on Windows with MySQL 8.4.13. All scripts ran without errors, and the 29 permission checks passed.
 
 ### 7.3 Limitations and Future Work
 
-*[To be completed by Tam: limits of the final system and possible extensions.]*
+Testing and use of the system showed the following limits:
+
+- **Finalization:** The steward account may change `race.status`, so it could finalize a race without the procedure. The website never does this. A procedure that only marks a race as completed would close the gap.
+- **Team isolation:** MySQL has no row-level security, so the application restricts a manager to one team.
+- **Corrections:** A penalty cannot be withdrawn on the website, and a finalized race cannot be reopened. A league with appeals would need both.
+- **Audit log:** Changes to seasons, tracks, teams, drivers and races are not recorded.
+- **Reports:** The daily, monthly and annual expenses and the teammate comparison exist as views but have no page on the website.
+- **Connection:** The website uses HTTP and is meant for one computer. HTTPS and secure cookies are needed before it is used on a network.
+- **Evaluation:** The pain points of the users come from the requirements and the tested workflows. No stewards or administrators of a real league were interviewed.
+
+Future versions could add appeals, import laps and results from a file, and send a notice when a ban or a cost-cap breach occurs.
 
 ### 7.4 Team Contributions
 
-Tam and Khanh design the schema and views. Duc and Nhan build the procedures, triggers and web application on that design. Khanh and Tam also prepare the data, tune the queries, test the system, write the report and slides, and give the live demo. Table 7.2 shows the role and responsibilities of each member.
+Tam and Khanh design the schema and views. Duc and Nhan build the procedures, triggers and web application on that design. Khanh and Tam also prepare the data, tune the queries, test the system, write the report and slides, and give the live demo. Table 7.3 shows the role and responsibilities of each member.
 
-**Table 7.2: Team Responsibilities**
+**Table 7.3: Team Responsibilities**
 
 | Team Member | Role | Responsibilities |
 | --- | --- | --- |
@@ -806,9 +933,9 @@ gantt
     Design PDF due and code freeze :milestone, 2026-12-25, 1d
 
     section Presentation
-    5. Demo preparation and rehearsals :2026-12-26, 2026-12-27
-    Report and slides complete :milestone, 2026-12-26, 1d
-    Final submission :milestone, 2026-12-27, 1d
+    5. Demo preparation and rehearsals :2026-12-26, 2027-01-01
+    Report and slides complete :milestone, 2027-01-01, 1d
+    Final submission :milestone, 2027-01-01, 1d
     Class presentation (date not fixed) :crit, 2027-01-11, 2027-01-15
 ```
 
@@ -818,7 +945,7 @@ The schedule depends on several handovers between members:
 
 - **December 21 to 24:** Tam defines the schema while Nhan prepares the Flask application structure. Once column names and data types are agreed, Khanh loads sample data and Duc connects the web pages to the Flask routes.
 - **December 24 to 25:** Khanh generates the large test dataset and compares `EXPLAIN` plans while Tam checks the dashboards against query results. The team fixes defects before the code freeze and submits the design document on December 25.
-- **December 26 to 27:** The team completes the report and slides, prepares the demo script and holds the first rehearsal on December 26. The final submission follows on December 27. The class presentation is expected between January 11 and 15, 2027, once the instructor fixes the date.
+- **December 26 to January 1:** The team completes the report and slides, prepares the demo script and rehearses the demo. The final submission follows on January 1, 2027. The class presentation is expected between January 11 and 15, 2027, once the instructor fixes the date.
 
 ## References
 

@@ -3,7 +3,7 @@ PASS  Public provisional decisions hidden. Anonymous privileged requests return 
 PASS  Steward adds 2 points at 10. Ban for race 4 blocks entry. Another driver saves. Completion succeeds.
 PASS  Finalizing hides edit controls and publishes decisions on the race page
 PASS  Both manager accounts see only their own team. URL team override ignored. Cap chart matches SQL.
-PASS  Deleting a referenced driver returns to the records list with the error and keeps the driver
+PASS  Deleting a referenced driver is refused and names the reason
 PASS  Contract overlap and duplicate round show exact MySQL errors in the browser
 PASS  Eight admin entity lists and forms render. Create, escaped output, edit and delete verified.
 PASS  Audit filters show only the two penalty inserts, including the steward decision

@@ -1,16 +1,15 @@
-{# Championship standings -#}
 {% extends 'base.html' %}
 {% from '_ui.html' import grid,chart with context %}
 {% block title %}Championship standings{% endblock %}
-{% block actions %}<form method="post" class="actions">{{ csrf() }}
-<select class="form-select" name="season_id" aria-label="Season">
-{% for s in seasons %}<option value="{{ s.season_id }}" {% if request.args.get('season_id')==s.season_id|string %}selected{% endif %}>Season {{ s.year }}</option>{% endfor %}
-</select><button class="btn btn-dark">Apply</button></form>{% endblock %}
 {% block content %}
-<p class="lead-note">Only finalized races count. Team totals include cost-cap deductions.</p>
-<div class="split">
-{{ grid('Drivers',[('standing','Pos'),('driver_name','Driver'),('wins','Wins'),('total_points','Points')],drivers) }}
-{{ chart('Constructor points','points',teams) }}
-{{ grid('Constructors',[('standing','Pos'),('team_name','Team'),('wins','Wins'),('points_deduction','Deduction'),('total_points','Points')],teams) }}
-{{ chart('Average pit stop by team · ms','pit',teams|selectattr('avg_pit_ms','defined')|rejectattr('avg_pit_ms','none')|list) }}
-</div>{% endblock %}
+<div class="standings">
+	<div>
+		{{ grid('Drivers',[('standing','Pos'),('driver_name','Driver'),('wins','Wins'),('total_points','Points')],drivers,'drivers') }}
+		{{ grid('Constructors',[('standing','Pos'),('team_name','Team'),('wins','Wins'),('points_deduction','Deduction'),('total_points','Points')],teams,'constructors') }}
+	</div>
+	<div>
+		{{ chart('Constructor points','points',teams) }}
+		{{ chart('Average pit stop','pit',teams|selectattr('avg_pit_ms','defined')|rejectattr('avg_pit_ms','none')|list) }}
+	</div>
+</div>
+{% endblock %}

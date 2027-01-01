@@ -59,8 +59,8 @@ def browser_checks(base,code,connect):
 			response=page.goto(base+path)
 			assert response.status==status,(path,response.status,page.locator('body').inner_text()[:300])
 			if status==200:
-				assert page.locator('form:not(:has(input[type=hidden][name=csrf_token]))').count()==0,path
-				assert page.evaluate("Array.from(document.forms).every(f=>f.elements.csrf_token.value.length>0)")
+				assert page.locator('form[method=post]:not(:has(input[type=hidden][name=csrf_token]))').count()==0,path
+				assert page.evaluate("Array.from(document.forms).filter(f=>f.method==='post').every(f=>f.elements.csrf_token.value.length>0)")
 				assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"),path
 				assert page.evaluate("Array.from(document.querySelectorAll('canvas')).every(c=>Chart.getChart(c)?.data.datasets[0].data.every(Number.isFinite))"),path
 
@@ -73,7 +73,7 @@ def browser_checks(base,code,connect):
 		def fill(key,value):
 			page.locator('[name="'+key+'"]').fill(str(value))
 		def has(s):
-			assert s in page.locator('body').inner_text(),(s,page.locator('body').inner_text()[:500])
+			assert s.lower() in page.locator('body').inner_text().lower(),(s,page.locator('body').inner_text()[:500])
 		def sign(user):
 			visit('/login')
 			fill('username',user)
@@ -122,35 +122,47 @@ def browser_checks(base,code,connect):
 		visit('/steward/cost-cap')
 		assert page.locator("canvas").count()==1
 		snap("03-cap")
-		visit('/steward/races/3/penalties')
-		page.select_option('[name=driver_id]','1')
+		visit('/steward/races/3/penalties?driver_id=1')
 		fill('penalty_points',2)
+		has('will be banned from the next race')
 		fill('time_penalty_s',5)
 		fill('description','Unsafe release')
 		click('Record penalty')
-		has('Banned from race 4')
+		has('Banned from round 4')
 		snap('04-steward')
 
 		# Banned driver entry
 		visit('/steward/races/4/results')
-		def save(driver):
-			page.select_option('[name=driver_id]',driver)
-			for key,val in [('team_id',1),('laps_completed',50),('total_time_ms',5010000),('grid_pos',1)]:
-				fill(key,val)
-			click('Save result')
-		save('1')
-		has('This driver is banned from this race')
+		assert page.locator('.entries .banned').count()==1
+		token=page.locator('[name=csrf_token]').first.input_value()
+		refused=page.request.post(base+'/steward/races/4/results',form={'csrf_token':token,'action':'save',
+			'driver_id':1,'team_id':1,'status':'dns'})
+		assert refused.status==422 and 'This driver is banned from this race' in refused.text()
+
+		# A wrong time keeps the form, a correct one is stored in milliseconds
+		visit('/steward/races/4/results?driver_id=2')
+		for key,val in [('laps_completed',50),('total_time_ms','1:99:00'),('grid_pos',1)]:
+			fill(key,val)
+		click('Save and open next')
+		has('Write times as')
+		assert page.locator('[name=total_time_ms]').input_value()=='1:99:00'
 		snap('05-rejection')
-		save('2')
+		fill('total_time_ms','1:23:30.000')
+		click('Save and open next')
 		has('Result saved')
+		assert page.locator('[name=driver_id]').input_value()=='3'
+		with connect() as db, db.cursor() as c:
+			c.execute("SELECT total_time_ms FROM race_result WHERE race_id=4 AND driver_id=2")
+			assert c.fetchone()[0]==5010000
 		click('Mark completed')
 		has('Race marked completed')
 		ok("Steward adds 2 points at 10. Ban for race 4 blocks entry. Another driver saves. Completion succeeds.")
 
 		# Race finalization
-		visit('/steward/races/3/penalties')
+		visit('/races/3')
 		click('Finalize race')
 		has('Race finalized')
+		visit('/steward/races/3/penalties')
 		assert not page.locator('[name=driver_id]').count()
 		visit('/steward/races/3/results')
 		assert not page.locator('[name=driver_id]').count()
@@ -189,33 +201,41 @@ def browser_checks(base,code,connect):
 		visit('/admin/drivers/new')
 		for name,val in [('name','<i>Demo</i>'),('nationality','VN'),('date_of_birth','2000-03-01'),('license_no','TEST-1')]:
 			fill(name,val)
-		click('Save record')
+		click('Save driver')
+		has('Record saved')
+		visit('/admin/drivers')
 		has('<i>Demo</i>')
 		assert not page.locator('tbody i').count()
 		page.locator('tr',has_text='TEST-1').get_by_text('Edit').click()
 		fill('name','Sample Driver')
-		click('Save record')
-		has('Sample Driver')
-		page.locator('tr',has_text='TEST-1').get_by_text('Delete').click()
+		click('Save driver')
+		visit('/admin/search?q=sample')
+		assert page.locator('h1').text_content()=='Sample Driver'
+		click('Delete driver')
 		has('Record deleted')
 		assert 'Sample Driver' not in page.content()
-		page.locator('tr',has_text='An Tran').get_by_text('Delete').click()
-		has('The database rejected this change.')
-		has('An Tran')
-		ok("Deleting a referenced driver returns to the records list with the error and keeps the driver")
+		visit('/admin/drivers/1')
+		has('cannot be deleted while other records use it')
+		token=page.locator('[name=csrf_token]').first.input_value()
+		refused=page.request.post(base+'/admin/drivers/1/delete',form={'csrf_token':token})
+		assert 'Other records still use this one' in refused.text()
+		ok("Deleting a referenced driver is refused and names the reason")
 
 		# Rejected changes
-		visit('/admin/contracts/new')
-		fill('driver_id',1)
-		fill('team_id',2)
+		visit('/admin/contracts/new?driver_id=1&back=/admin/drivers/1')
+		assert page.locator('[name=driver_id]').input_value()=='1'
+		page.select_option('[name=team_id]','2')
 		fill('start_date','2026-02-01')
-		click('Save record')
+		click('Save contract')
 		has('This driver already has a contract in that period')
+		assert page.locator('[name=start_date]').input_value()=='2026-02-01'
 		snap('09-contract')
 		visit('/admin/races/new')
-		for field,value in [('season_id',1),('track_id',1),('round_no',1),('race_date','2026-12-01')]:
-			fill(field,value)
-		click('Save record')
+		for field in ['season_id','track_id']:
+			page.select_option('[name='+field+']','1')
+		fill('round_no',1)
+		fill('race_date','2026-12-01')
+		click('Save race')
 		has('This round number is already used')
 		ok("Contract overlap and duplicate round show exact MySQL errors in the browser")
 		ok("Eight admin entity lists and forms render. Create, escaped output, edit and delete verified.")
@@ -250,7 +270,7 @@ if __name__=='__main__':
 	with database() as connect:
 		code=secrets.token_urlsafe(10)
 		demo(connect,code)
-		app=make_app(connect)
+		app=make_app()
 		with serve(app) as base:
 			browser_checks(base,code,connect)
 	(EVIDENCE/'web.txt').write_text('\n'.join(lines)+'\n',encoding='utf-8')

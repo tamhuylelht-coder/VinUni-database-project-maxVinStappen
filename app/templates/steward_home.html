@@ -1,0 +1,35 @@
+{# Race control: what needs a decision now -#}
+{% extends 'base.html' %}
+{% block title %}Race control{% endblock %}
+{% block section %}{{ 'Rounds waiting for you, oldest first.' if races else 'No round is waiting for you.' }}{% endblock %}
+{% macro round(race,late=true) %}
+<li>
+	<div><b>{{ race.track_name }}</b>
+		<small><span class="tag {{ race.status }}">{{ race.status|title }}</span>Round {{ race.round_no }} · {{ race.race_date }} · {{ race.steps.recorded }} of {{ race.steps.expected }} results · {{ race.steps.penalties }} {{ 'penalty' if race.steps.penalties==1 else 'penalties' }}</small></div>
+	<div class="actions">
+	{% if race.status=='completed' %}
+		<a class="btn btn-outline-dark" href="/steward/races/{{ race.race_id }}/penalties">Add penalty</a>
+		<a class="btn btn-dark" href="/races/{{ race.race_id }}">Review and finalize</a>
+	{% else %}<a class="btn {{ 'btn-dark' if late else 'btn-outline-dark' }}" href="/steward/races/{{ race.race_id }}/results">{{ 'Enter results' if late else 'Open entry list' }}</a>{% endif %}
+	</div>
+</li>
+{% endmacro %}
+{% block content %}
+{% if races %}<section class="panel"><h2>Rounds to close</h2><ul class="entries tasks">{% for race in races %}{{ round(race) }}{% endfor %}</ul></section>{% endif %}
+{% if upcoming %}<section class="panel"><h2>Next race</h2><ul class="entries tasks">{{ round(upcoming,false) }}</ul></section>{% endif %}
+<div class="split">
+	<section class="panel"><h2>Penalty points</h2>
+		<p class="note">A driver is banned from the next race at 12 active points in 12 months.</p>
+		{% if risks %}<dl class="facts rows">{% for row in risks %}<div><dt>{{ row.driver_name }}</dt><dd>{{ row.active_points }} of 12</dd></div>{% endfor %}</dl>
+		{% else %}<p class="empty">No driver has active points.</p>{% endif %}
+	</section>
+	<section class="panel"><h2>Coming bans</h2>
+		{% if bans %}<dl class="facts rows">{% for row in bans %}<div><dt>{{ row.driver_name }}</dt><dd>Round {{ row.round_no }}, {{ row.track_name }}</dd></div>{% endfor %}</dl>
+		{% else %}<p class="empty">No ban is scheduled.</p>{% endif %}
+		<h2 class="next">Cost-cap breaches{% if year %} {{ year }}{% endif %}</h2>
+		{% if breaches %}<dl class="facts rows">{% for row in breaches %}<div><dt>{{ row.team_name }}</dt><dd><span class="tag {{ row.breach }}">{{ row.breach|title }}</span> −{{ row.points_deduction }} points</dd></div>{% endfor %}</dl>
+		<a href="/steward/cost-cap">Compare all teams</a>
+		{% else %}<p class="empty">Every team is within the cap.</p>{% endif %}
+	</section>
+</div>
+{% endblock %}

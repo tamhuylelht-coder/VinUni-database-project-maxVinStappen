@@ -225,8 +225,6 @@ __marimo__/
 # RLMS local storage
 .env.*
 !.env.example
-work/*
-!work/README.md
 backups/*
 !backups/README.md
 db/perf/data/*
@@ -238,3 +236,6 @@ guide/
 # Markdown notes in the root folder stay local
 /*.md
 !/README.md
+
+# Design tool files
+.impeccable/

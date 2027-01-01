@@ -1,4 +1,4 @@
-# Shared setup for the web tests. The site must be running (docker compose up).
+# Shared setup for the web tests. The site must be running (see README.md).
 import os
 import re
 

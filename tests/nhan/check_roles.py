@@ -1,5 +1,5 @@
 # Each MySQL account is refused what its role does not allow.
-# Run: docker compose exec web python tests/nhan/check_roles.py
+# Run: docker compose -f docker/docker-compose.yml exec web python tests/nhan/check_roles.py
 # Refused statements change nothing, so this is safe on demo data.
 from pathlib import Path
 import sys
@@ -14,6 +14,8 @@ ALLOWED = [
 	('public', 'SELECT * FROM v_driver_standings LIMIT 1'),
 	('public', 'SELECT * FROM v_final_penalties LIMIT 1'),
 	('steward', 'SELECT * FROM penalty LIMIT 1'),
+	('steward', 'SELECT * FROM v_race_entries LIMIT 1'),
+	('steward', 'SELECT * FROM v_driver_active_points LIMIT 1'),
 	('manager', 'SELECT * FROM expense LIMIT 1'),
 	('admin', 'SELECT * FROM audit_log LIMIT 1'),
 ]
@@ -23,6 +25,7 @@ REFUSED = [
 	('public', 'SELECT password_hash FROM app_user'),
 	('public', 'SELECT * FROM penalty'),
 	('public', 'SELECT * FROM expense'),
+	('public', 'SELECT * FROM v_race_entries'),
 	('public', "UPDATE race SET status = 'completed' WHERE 1 = 0"),
 	('steward', 'SELECT * FROM contract'),
 	('steward', 'SELECT * FROM expense'),
