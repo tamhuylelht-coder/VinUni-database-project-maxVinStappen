@@ -6,7 +6,7 @@ Run by Tam on Windows 11 with Docker Desktop and MySQL 8.4.
 
 | Folder location | What it tests | Result |
 |---|---|---|
-| `db/tests/` | League rules in the database, T1-T13 | 21 passed |
+| `db/tests/` | League rules in the database, T1-T19 | 30 passed |
 | `tests/tam/` | Login, role access, manager isolation, CSRF | 56 passed |
 | `tests/nhan/check_roles.py` | Rights of the MySQL accounts | 26 passed, 0 failed |
 | `tests/duc/check_sql.py` | Database rules (second, independent check) | 45 passed |
@@ -105,6 +105,12 @@ python tests/khanh/check_web.py
 | T11 | Spending at the cap, 5% over, above 5% | 0, 10, 25 points deducted | 0, 10, 25 | Khanh | None |
 | T12 | Insert, update and delete an expense | Three audit rows | Three audit rows | Duc | None |
 | T13 | Update or delete the audit log | Rejected | Rejected | Duc | None |
+| T14 | Race run during a driver's ban is finalized | Ban served, points cleared | Ban served, 0 active points | Duc | None |
+| T15 | Penalty points 13 and 11 months old | Only the 11-month points count | 2 active points | Duc | None |
+| T16 | Finalize with a disqualified and an unfinished driver | Neither gets a position | No position; the other finisher is 1st | Khanh, Duc | None |
+| T17 | Marketing and driver salary expenses | Not counted against the cap | Only the staff expense counted | Khanh | None |
+| T18 | Constructor standings of a team 5% over the cap | 10 points subtracted | 43 race points, 33 total | Khanh | None |
+| T19 | Insert, update and delete a result, penalty, contract and user | Three audit rows each | Three audit rows each | Duc | None |
 
 ## Web and permission cases
 
@@ -122,16 +128,6 @@ W6 is checked by `tests/nhan/check_roles.py`.
 ## Defects
 
 The tests above found no defects.
-
-## Not tested
-
-- Penalty points cleared after a served ban, and points expiring after 12 months (Added T14-T15 in 'db/tests/test_rules.py')
-- Disqualified drivers and drivers who did not finish (Added T16 in 'db/tests/test_rules.py')
-- Marketing and driver salaries left out of the cost cap (Added T17 in 'db/tests/test_rules.py')
-- Constructor standings and their deductions (Added T18 in 'db/tests/test_rules.py')
-- Audit rows for tables other than `expense` (Added T19 in 'db/tests/test_rules.py')
-
-`tests/duc/check_sql.py` covers some of these.
 
 ## Gaps found by code review
 
