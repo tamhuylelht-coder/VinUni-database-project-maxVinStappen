@@ -2,7 +2,7 @@
 
 | File | Use |
 |---|---|
-| `demo_reset.sql` | run before every rehearsal (D94) |
+| `demo_reset.sql` | run before every rehearsal |
 | `demo_steps.sql` | database part of the live demo |
 | `demo_plan.sql` | query plan before and after indexing |
 

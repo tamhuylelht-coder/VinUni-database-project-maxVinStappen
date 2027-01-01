@@ -1,3 +1,3 @@
 # db/perf/
 
-`big_generate.py` (D51) and `results.md` with plans and timings (D52). Use a separate test database, never the demo database.
+`big_generate.py` builds the large dataset, `tune.py` measures the queries and writes `plans.txt`, and `results.md` explains the results. Use a separate test database, never the demo database.

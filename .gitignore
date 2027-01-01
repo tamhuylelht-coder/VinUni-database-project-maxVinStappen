@@ -225,8 +225,6 @@ __marimo__/
 # RLMS local storage
 .env.*
 !.env.example
-work/*
-!work/README.md
 backups/*
 !backups/README.md
 db/perf/data/*
