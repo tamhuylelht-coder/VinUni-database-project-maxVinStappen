@@ -1,6 +1,6 @@
 # db/tests/
 
-Tests T1 to T13 of the league rules, on a temporary MySQL container. Docker must be running.
+Tests T1 to T19 of the league rules, on a temporary MySQL container. Docker must be running.
 
 ```sh
 pip install pytest mysql-connector-python

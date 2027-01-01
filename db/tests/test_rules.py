@@ -122,3 +122,64 @@ def test_t13_audit_log_cannot_change(cursor, sql):
 	# The log needs a row, or there is nothing to change
 	cursor.execute(EXPENSE + "(1, 1, 'staff', 100, '2026-03-01')")
 	assert_rejected(cursor, sql, "The audit log cannot be changed")
+
+
+def test_t14_served_ban_clears_points(cursor):
+	cursor.execute("CALL sp_record_penalty(1, 1, 1, 'test', 0, 12, FALSE, @penalty, @ban)")
+	# Run the banned race without driver 1
+	cursor.execute(RESULT + "(2, 2, 1, 'dnf')")
+	cursor.execute("UPDATE race SET status = 'completed' WHERE race_id = 2")
+	cursor.execute("CALL sp_finalize_race(2)")
+	assert rows(cursor, "SELECT status FROM driver_ban") == [("served",)]
+	assert rows(cursor, "SELECT active_points FROM v_driver_active_points WHERE driver_id = 1") == [(0,)]
+
+
+def test_t15_points_expire_after_12_months(cursor):
+	penalty = ("INSERT INTO penalty (race_id, driver_id, issued_by, description, "
+		"time_penalty_s, penalty_points, is_dsq, issued_at) VALUES (1, 1, 1, 'test', 0, ")
+	cursor.execute(penalty + "5, FALSE, NOW() - INTERVAL 13 MONTH)")
+	cursor.execute(penalty + "2, FALSE, NOW() - INTERVAL 11 MONTH)")
+	assert rows(cursor, "SELECT active_points FROM v_driver_active_points WHERE driver_id = 1") == [(2,)]
+
+
+def test_t16_disqualified_and_unfinished_drivers_get_no_position(cursor):
+	# Driver 1 is disqualified, driver 2 does not finish, driver 3 finishes last on time
+	cursor.execute("INSERT INTO race_result (race_id, driver_id, team_id, grid_pos, laps_completed, "
+		"total_time_ms, status) VALUES (1, 3, 2, 3, 50, 5002000, 'finished')")
+	cursor.execute("UPDATE race_result SET status = 'dnf' WHERE race_id = 1 AND driver_id = 2")
+	cursor.execute("CALL sp_record_penalty(1, 1, 1, 'test', 0, 0, TRUE, @penalty, @ban)")
+	cursor.execute("CALL sp_finalize_race(1)")
+	assert rows(cursor, "SELECT driver_id, final_pos FROM race_result "
+		"WHERE race_id = 1 ORDER BY driver_id") == [(1, None), (2, None), (3, 1)]
+
+
+def test_t17_marketing_and_salaries_are_outside_the_cap(cursor):
+	cursor.execute(EXPENSE + "(1, 1, 'marketing', 5000000, '2026-03-01'), "
+		"(1, 1, 'driver_salary', 5000000, '2026-03-01'), (1, 1, 'staff', 100, '2026-03-01')")
+	assert rows(cursor, "SELECT spent, points_deduction FROM v_cost_cap_status "
+		"WHERE team_id = 1 AND season_id = 1") == [(100, 0)]
+
+
+def test_t18_constructor_standings_subtract_the_deduction(cursor):
+	# Team 1 finishes first and second, then is 5% over the cap
+	cursor.execute("CALL sp_finalize_race(1)")
+	cursor.execute(EXPENSE + "(1, 1, 'staff', 1050000, '2026-03-01')")
+	assert rows(cursor, "SELECT team_id, race_points, points_deduction, total_points "
+		"FROM v_constructor_standings WHERE season_id = 1") == [(1, 43, 10, 33)]
+
+
+# An insert, update and delete on each of the other audited tables
+@pytest.mark.parametrize("table, insert, change, where", [
+	("race_result", RESULT + "(1, 3, 2, 'dnf')", "grid_pos = 3", "driver_id = 3"),
+	("penalty", "INSERT INTO penalty (race_id, driver_id, issued_by, description) VALUES (1, 1, 1, 'test')",
+		"penalty_points = 1", "driver_id = 1"),
+	("contract", CONTRACT + "(1, 1, 'race', '2026-01-01', NULL)", "salary = 100", "driver_id = 1"),
+	("app_user", "INSERT INTO app_user (username, password_hash, role) VALUES ('new', 'x', 'public')",
+		"role = 'admin'", "username = 'new'"),
+])
+def test_t19_other_changes_are_audited(cursor, table, insert, change, where):
+	cursor.execute(insert)
+	cursor.execute(f"UPDATE {table} SET {change} WHERE {where}")
+	cursor.execute(f"DELETE FROM {table} WHERE {where}")
+	assert rows(cursor, f"SELECT action FROM audit_log WHERE table_name = '{table}' "
+		"ORDER BY log_id") == [("INSERT",), ("UPDATE",), ("DELETE",)]

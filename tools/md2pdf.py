@@ -262,8 +262,11 @@ def gantt(source):
     size = min(17, 285 // len(columns))  # pt; keeps the chart inside the text width
     width = f'style="width:{len(columns) * size}pt"'
     months = []
-    for day in columns:
-        name = f"{day:%B %Y}" if day else ""
+    for i, day in enumerate(columns):
+        # A "..." column inside one month stays under the label of that month
+        name = f"{day or columns[i + 1]:%B %Y}"
+        if not day and months[-1][0] != name:
+            name = ""
         if months and months[-1][0] == name:
             months[-1][1] += 1
         else:

@@ -846,7 +846,7 @@ The tests cover the rules in the database, the permissions of each role and the 
 
 | Test Suite | Covers | Passed |
 | --- | --- | --- |
-| Rule tests | 13 cases on contracts, calendar, penalties, standings, cost cap and audit log | 21 |
+| Rule tests | 19 cases on contracts, calendar, penalties, standings, cost cap and audit log | 30 |
 | Web tests | Login, role access, team isolation, CSRF, rejected forms | 89 |
 | Account checks | Rights of the five MySQL accounts | 29 |
 | Browser workflow | Complete workflow of every role, in groups of checks | 10 |

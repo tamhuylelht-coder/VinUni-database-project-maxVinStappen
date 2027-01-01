@@ -4,10 +4,11 @@ All tests run while finishing the test branch, redesigning the steward and admin
 
 | Suite | Command | Result | Changes data |
 | --- | --- | --- | --- |
-| [League rules](#league-rules) | `python -m pytest db/tests` | 21 passed | own temporary server |
+| [League rules](#league-rules) | `python -m pytest db/tests` | 30 passed | own temporary server |
 | [Web tests](#web-tests) | `python -m pytest tests/tam` | 89 passed | no |
 | [MySQL accounts](#mysql-accounts) | `docker compose exec web python tests/nhan/check_roles.py` | 29 passed | no |
 | [Browser workflow](#browser-workflow) | `python tests/duc/check_web.py` | 10 groups passed | own temporary server |
+| League rules, second check | `python tests/duc/check_sql.py` | 45 passed | own temporary server |
 | [Layout](#layout) | `python tests/duc/check_responsive.py` | 22 page checks passed | no |
 | [Live demo](#live-demo) | `python tests/khanh/check_web.py` | 24 passed | yes, resets the demo data |
 
@@ -32,6 +33,12 @@ The first four suites can run at the same time. Run the live demo alone, because
 | T11 | cost cap deducts 0, 10 or 25 points | 3 |
 | T12 | expense changes are audited | 1 |
 | T13 | audit log cannot change | 2 |
+| T14 | served ban clears the points | 1 |
+| T15 | points expire after 12 months | 1 |
+| T16 | disqualified and unfinished drivers get no position | 1 |
+| T17 | marketing and salaries do not count against the cap | 1 |
+| T18 | constructor standings subtract the deduction | 1 |
+| T19 | changes to results, penalties, contracts and users are audited | 4 |
 
 ## Web tests
 
@@ -119,4 +126,4 @@ Each page is opened at 320, 390, 768, 844, 1024 and 1440 px. It must not scroll 
 
 ## Not run
 
-These need the `rlms-db` or `rlms-perf` container, or test parts that did not change: `check_seed.py`, `check_reset.py`, `check_audit.py`, `check_big.py`, `check_tuning.py` in this folder and `tests/duc/check_sql.py`.
+These need the `rlms-db` or `rlms-perf` container, or test parts that did not change: `check_seed.py`, `check_reset.py`, `check_audit.py`, `check_big.py`, `check_tuning.py` in this folder.

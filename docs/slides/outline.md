@@ -11,7 +11,7 @@
 | 5 | Rules in the database | 3 procedures and 27 triggers hold for every client | ban trigger, report section 3.5 | 1.5 |
 | 6 | Security and audit | One MySQL account per role; the log cannot be changed | report Table 5.2 | 1 |
 | 7 | Performance | Composite indexes on 712,279 laps | report Table 4.2, from Khanh | 1 |
-| 8 | Testing | 21 rule tests, 89 web tests, 29 permission checks | defect D1 as the example | 1 |
+| 8 | Testing | 30 rule tests, 89 web tests, 29 permission checks | defect D1 as the example | 1 |
 | 9 | Live demo | From a penalty to a ban to a locked race | steps below | 4 |
 | 10 | Limits and next steps | HTTP only, no appeals, one open permission gap | report section 7.3 | 0.5 |
 
