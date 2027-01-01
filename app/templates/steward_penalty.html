@@ -1,19 +1,34 @@
-{# Penalty decisions -#}
 {% extends 'base.html' %}
 {% from '_ui.html' import grid,drivers_list,race_links with context %}
 {% block title %}Penalties{% endblock %}
-{% block section %}Steward · {{ race.track_name }} · {{ race.status }}{% endblock %}
+{% block section %}Round {{ race.round_no }} · {{ race.track_name }} · {{ race.status|title }}{% endblock %}
 {% block actions %}{{ race_links(race) }}{% endblock %}
-{% block content %}{% if race.status!='finalized' %}
-<form class="panel" method="post">{{ csrf() }}<h2>Record a decision</h2>
-<div class="fields">{{ drivers_list(drivers) }}
-<label>Time penalty (s)<input type="number" class="form-control" name="time_penalty_s" value="0" min="0" max="32767" required></label>
-<label>Penalty points<input type="number" class="form-control" name="penalty_points" value="0" min="0" max="12" required></label>
-<label>Reason<input class="form-control" name="description" maxlength="255" required></label>
-<label><input type="checkbox" class="form-check-input" name="is_dsq" value="1"> Disqualify driver</label>
-</div><button class="btn btn-dark" name="action" value="penalty">Record penalty</button></form>
+{% block content %}
+{% if race.status=='finalized' %}
+<p class="panel">Results and penalties are locked. <a href="/races/{{ race.race_id }}">View final classification</a></p>
+{% elif not drivers %}
+<p class="panel">Record a driver’s result before issuing a penalty. <a href="/steward/races/{{ race.race_id }}/results">Enter results</a></p>
+{% else %}
+<form class="panel" method="post">{{ csrf() }}
+	<h2>Record a decision</h2>
+	<p class="note">At 12 active penalty points in 12 months, the driver must miss the next race.</p>
+	<div class="fields">
+		{{ drivers_list(drivers) }}
+		<label>Time penalty (s)<input type="number" class="form-control" name="time_penalty_s" value="0" min="0" max="32767" required></label>
+		<label>Penalty points<input type="number" class="form-control" name="penalty_points" value="0" min="0" max="12" required></label>
+		<label>Reason<input class="form-control" name="description" maxlength="255" required></label>
+	</div>
+	<div class="actions">
+		<label class="check"><input type="checkbox" class="form-check-input" name="is_dsq" value="1"> Disqualify driver</label>
+		<button type="submit" class="btn btn-dark" name="action" value="penalty">Record penalty</button>
+	</div>
+</form>
 {% endif %}
 {{ grid('Decisions',[('driver_name','Driver'),('description','Reason'),('time_penalty_s','Seconds'),('penalty_points','Points'),('is_dsq','DSQ')],penalties) }}
-{% if race.status=='completed' %}<form class="actions" method="post" data-confirm="Finalize this race? This locks results and penalties.">{{ csrf() }}
-<button class="btn btn-danger" name="action" value="finalize">Finalize race</button>Results and penalties will be locked.</form>{% endif %}
+{% if race.status=='completed' and drivers %}
+<form class="panel lock" method="post" data-confirm="Finalize round {{ race.round_no }} at {{ race.track_name }}? This publishes decisions and permanently locks results and penalties.">{{ csrf() }}
+	<div><h2>Finalize round {{ race.round_no }}</h2><p><a href="/races/{{ race.race_id }}">Review the provisional order</a> before publishing. Results and penalties will be locked.</p></div>
+	<button type="submit" class="btn btn-danger" name="action" value="finalize">Finalize race</button>
+</form>
+{% endif %}
 {% endblock %}

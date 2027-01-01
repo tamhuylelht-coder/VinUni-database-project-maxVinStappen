@@ -27,6 +27,7 @@ def results(race_id):
 			flash('Result saved', 'success')
 		return redirect(request.path)
 	return show('steward_results', race=race,
+		teams=sql('SELECT team_id, name FROM team ORDER BY name'),
 		drivers=sql('SELECT driver_id, name FROM driver ORDER BY name'),
 		rows=sql("""
 			SELECT rr.*, d.name AS driver_name, t.name AS team_name

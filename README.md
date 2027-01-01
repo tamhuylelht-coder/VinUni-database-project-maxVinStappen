@@ -4,7 +4,9 @@ RLMS is a web application that manages a racing championship inspired by Formula
 
 COMP3030 Databases and Database Systems, Final Group Project, VinUniversity. Group maxVinStappen.
 
-![Championship standings page](docs/evidence/khanh/standings.png)
+![Championship standings page](docs/evidence/duc/standings-desktop.png)
+
+[Mobile view](docs/evidence/duc/standings-mobile.png) · [Role workflows and pain points](PRODUCT.md) · [Interface design](DESIGN.md)
 
 > All data is generated. It does not describe any real team or driver.
 
@@ -181,6 +183,8 @@ The database port is not published to the computer, and no external API is used.
 
 ## Contribution Guidelines
 
+To check layout and chart rendering against a running demo, install Chrome and the Python dependencies in `tests/duc/requirements.txt`. Run `python tests/duc/check_responsive.py`. It checks public pages at six widths. Set `DEMO_PASSWORD` to the shared demo password to include the private pages. Set `RLMS_URL` when using a port other than 5000. The check does not edit records.
+
 1. Create a branch named `yourname/task`.
 2. Make your change. Indent with tabs, and start a block of code with a short comment.
 3. Run the checks that cover your change. The commands are in [tests/khanh/](tests/khanh/README.md). Some of them reset the demo data.
@@ -197,7 +201,9 @@ Report a problem through [GitHub Issues](https://github.com/tamhuylelht-coder/Vi
 
 ## License
 
-The code is released under the [MIT License](LICENSE). Bootstrap and Chart.js keep their own licenses in [app/static/vendor/](app/static/vendor/). The fonts used by the PDF builder are covered by the [GUST Font License](tools/fonts/NOTICE.md).
+The code is released under the [MIT License](LICENSE). Bootstrap, Chart.js, Exo 2 and Inter keep their own licenses in [app/static/vendor/](app/static/vendor/). The fonts used by the PDF builder are covered by the [GUST Font License](tools/fonts/NOTICE.md).
+
+The original vector car illustration uses the [Mercedes-AMG W15 side profile](https://www.mercedesamgf1.com/cars/2024) as its visual reference. Team and sponsor marks belong to their respective owners. The fictional league has no affiliation with them.
 
 ## Acknowledgements
 

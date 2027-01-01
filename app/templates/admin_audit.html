@@ -6,7 +6,7 @@
 {% block content %}
 <form class="actions mb-3" method="post">{{ csrf() }}
 {% for key,values in [('table_name',['race_result','contract','penalty','expense','app_user']),('action',['INSERT','UPDATE','DELETE'])] %}
-<select class="form-select" name="{{ key }}" aria-label="{{ key }}"><option value="">All {{ 'tables' if key=='table_name' else 'actions' }}</option>
+<select class="form-select" name="{{ key }}" aria-label="{{ 'Table' if key=='table_name' else 'Action' }}"><option value="">All {{ 'tables' if key=='table_name' else 'actions' }}</option>
 {% for value in values %}<option {% if request.args.get(key)==value %}selected{% endif %}>{{ value }}</option>{% endfor %}</select>{% endfor %}
 <button class="btn btn-dark">Filter</button><a href="/admin/audit">Reset</a></form>
 {{ grid('Change history',[('changed_at','Time'),('app_user_id','Actor'),('db_account','Account'),('table_name','Table'),('action','Action'),('row_pk','Record'),('old_values','Before'),('new_values','After')],rows) }}

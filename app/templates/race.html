@@ -2,9 +2,12 @@
 {% extends 'base.html' %}
 {% from '_ui.html' import grid,race_links with context %}
 {% block title %}{{ race.track_name }}{% endblock %}
-{% block section %}Round {{ race.round_no }} · {{ race.race_date }} · {{ race.status }}{% endblock %}
+{% block section %}Round {{ race.round_no }} · {{ race.race_date }} · {{ race.status|title }}{% endblock %}
 {% block actions %}{% if role=='steward' %}{{ race_links(race) }}{% endif %}{% endblock %}
 {% block content %}
+{% if race.status!='finalized' %}
+<p class="choice-note mb-3">{{ 'Provisional results may change. Points count toward the championship after finalization.' if rows else 'No results yet. Check back after the race.' }}</p>
+{% endif %}
 {{ grid('Classification',[('position','Pos'),('driver_name','Driver'),('team_name','Team'),('status','Status'),('laps_completed','Laps'),('adjusted_time_ms','Time (ms)'),('points','Points')],rows) }}
 {{ grid('Fastest laps',[('driver_name','Driver'),('lap_no','Lap'),('lap_time_ms','Time (ms)')],fastest) }}
 {% if race.status=='finalized' %}
