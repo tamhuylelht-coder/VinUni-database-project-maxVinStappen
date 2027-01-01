@@ -395,21 +395,8 @@ These views apply the following rules:
 
 The query below shows the effect on part of the 2025 constructor standings:
 
-```sql
-SELECT team_name, race_points, points_deduction, total_points, standing
-FROM v_constructor_standings
-WHERE season_id = 2 AND standing BETWEEN 4 AND 8
-ORDER BY standing;
-```
-
-```text
-team_name         race_points  points_deduction  total_points  standing
-Delta Nine                109                 0           109         4
-Ember Motorsport          105                25            80         5
-Indigo Apex                16                 0            16         6
-Cobalt Works               22                10            12         7
-Basalt Racing               9                 0             9         8
-```
+![MySQL Workbench: query on the 2025 constructor standings](../report/figures/workbench/examples/standings-query.png)
+![MySQL Workbench: standings 4 to 8 of 2025](../report/figures/workbench/examples/standings-result.png)
 
 Without its deduction of 10 points, Cobalt Works would be ahead of Indigo Apex.
 
@@ -457,28 +444,14 @@ The procedures take the following parameters. `OUT` parameters return values to 
 
 The excerpt below from `sp_record_penalty` decides whether a ban is due. A driver with a scheduled ban does not receive a second one:
 
-```sql
-IF v_points >= 12 AND NOT EXISTS (
-  SELECT 1 FROM driver_ban b
-  JOIN penalty p ON b.penalty_id = p.penalty_id
-  WHERE p.driver_id = p_driver
-    AND b.status = 'scheduled'
-) THEN
-```
+![MySQL Workbench: ban condition, lines 62 to 65 of db/04_routines.sql](../report/figures/workbench/examples/ban-rule.png)
 
 The ban applies to the next race that is not finalized and in which the driver has no result yet. If no such race exists, the procedure rejects the penalty and saves nothing.
 
 In the demonstration data, driver 3 has 10 active points. Recording 2 more points creates a ban for race 30:
 
-```sql
-CALL sp_record_penalty(29, 3, 2, 'Causing a collision', 5, 2, FALSE, @p, @b);
-SELECT * FROM driver_ban WHERE ban_id = @b;
-```
-
-```text
-ban_id  penalty_id  banned_race_id  status     served_on
-     2          33              30  scheduled  NULL
-```
+![MySQL Workbench: penalty of 2 points for driver 3](../report/figures/workbench/examples/ban-query.png)
+![MySQL Workbench: ban 2 for race 30](../report/figures/workbench/examples/ban-result.png)
 
 The tests confirmed that a repeated round, track or date is rejected, that 12 points ban the driver from the next race, that a scheduled race cannot be finalized, and that a time penalty changes the final order.
 
@@ -500,29 +473,12 @@ The names show the table and the event, for example `trg_contract_bi` for *befor
 
 The excerpt below from `trg_result_bi` rejects a banned driver. The message is shown to the user:
 
-```sql
-IF EXISTS (
-  SELECT 1 FROM driver_ban b
-  JOIN penalty p ON p.penalty_id = b.penalty_id
-  WHERE b.banned_race_id = NEW.race_id
-    AND p.driver_id = NEW.driver_id
-  FOR SHARE
-) THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT =
-    'This driver is banned from this race';
-END IF;
-```
+![MySQL Workbench: rule for banned drivers, lines 94 to 100 of db/05_triggers.sql](../report/figures/workbench/examples/banned-driver-rule.png)
 
 After that ban, a result for the driver in race 30 is rejected:
 
-```sql
-INSERT INTO race_result (race_id, driver_id, team_id, status)
-VALUES (30, 3, 2, 'dns');
-```
-
-```text
-ERROR 1644 (45000): This driver is banned from this race
-```
+![MySQL Workbench: result of a banned driver](../report/figures/workbench/examples/banned-insert.png)
+![MySQL Workbench: error 1644, this driver is banned from this race](../report/figures/workbench/examples/banned-insert-error.png)
 
 The tests confirmed that overlapping contracts and a third race driver are rejected while a reserve driver is accepted. Results and penalties of a finalized race could not be updated or deleted, one insert, update and delete of an expense created three audit rows, and the audit log itself could not be changed.
 
@@ -579,19 +535,15 @@ Each query was run with `EXPLAIN ANALYZE` on the generated dataset, first with i
 
 The laps query shows the largest change. Without the index, MySQL reads the whole table and discards every row of the other drivers:
 
-```text
--> Filter: (lap.driver_id = 59)
-   (actual time=40.5..168 rows=9929 loops=1)
-    -> Table scan on lap
-       (actual time=0.85..129 rows=712279 loops=1)
-```
+![MySQL Workbench: EXPLAIN of the laps query without the index](../report/figures/workbench/query-plans/explain-without-index-query.png)
+![MySQL Workbench: plan with type ALL and no key](../report/figures/workbench/query-plans/explain-without-index-result.png)
 
 With the index, MySQL goes directly to the rows of the driver. The index holds every column that the query reads, so the table itself is not touched:
 
-```text
--> Covering index lookup on lap using ix_lap_driver (driver_id=59)
-   (actual time=0.222..1.88 rows=9929 loops=1)
-```
+![MySQL Workbench: EXPLAIN of the laps query with the index](../report/figures/workbench/query-plans/explain-with-index-query.png)
+![MySQL Workbench: plan with key ix_lap_driver and Using index](../report/figures/workbench/query-plans/explain-with-index-result.png)
+
+The `rows` column of these plans is an estimate. The rows in Table 4.2 were counted by `EXPLAIN ANALYZE`. For these screenshots, `IGNORE INDEX` was used instead of hiding the index.
 
 The other two queries improve for the same reason. Before indexing, the penalty query scanned the whole table, and the expense query read the rows of all ten teams in the season.
 
@@ -708,30 +660,17 @@ The tests confirmed the following:
 - `UPDATE` and `DELETE` on the log were rejected with the message `The audit log cannot be changed`.
 - A change that was rejected left no log row.
 
-This is the row written when a steward recorded a penalty in a test run from the MySQL client, which is why the database account is `root`. The values are shortened to the main columns:
+This is the row written when the penalty of Section 3.4 was recorded for the steward with user ID 2. The step was run in MySQL Workbench, which is why the database account is `root`. The query shows the main values:
 
-```text
-log_id       5
-app_user_id  2
-db_account   root@127.0.0.1
-table_name   penalty
-action       INSERT
-row_pk       penalty_id=33
-new_values   {"race_id": 29, "driver_id": 3, "penalty_points": 2,
-              "time_penalty_s": 5, "description": "Causing a collision"}
-```
+![MySQL Workbench: query on the audit log](../report/figures/workbench/examples/audit-query.png)
+![MySQL Workbench: audit row of the penalty](../report/figures/workbench/examples/audit-result.png)
 
 When the same step was made through the website, the log recorded the ID of the signed-in steward and the account `rlms_steward`.
 
 The log rejects a delete, even from `root`:
 
-```sql
-DELETE FROM audit_log;
-```
-
-```text
-ERROR 1644 (45000): The audit log cannot be changed
-```
+![MySQL Workbench: delete on the audit log](../report/figures/workbench/examples/audit-delete.png)
+![MySQL Workbench: error 1644, the audit log cannot be changed](../report/figures/workbench/examples/audit-delete-error.png)
 
 The log has limits:
 
@@ -1033,596 +972,81 @@ The schedule depends on several handovers between members:
 
 ### A.1 Schema
 
-The database and its 14 tables, from `db/01_schema.sql`.
+The database and its 14 tables, from `db/01_schema.sql`, shown in MySQL Workbench 8.0. The line numbers are those of the file.
 
-```sql
--- RLMS schema, MySQL 8.4 (InnoDB). Follows the ERD in docs/report/figures/erd.svg.
-CREATE DATABASE rlms CHARACTER SET utf8mb4;
-USE rlms;
+![MySQL Workbench: rlms, lines 1 to 5](../report/figures/workbench/schema/rlms.png)
 
-CREATE TABLE season (
-  season_id       INT          
-                  NOT NULL AUTO_INCREMENT,
-  year            SMALLINT      NOT NULL,
-  start_date      DATE          NOT NULL,
-  end_date        DATE          NOT NULL,
-  cost_cap_amount DECIMAL(14,2) NOT NULL,
-  PRIMARY KEY (season_id),
-  CONSTRAINT uq_season_year UNIQUE (year),
-  CONSTRAINT ck_season_dates
-    CHECK (end_date >= start_date),
-  CONSTRAINT ck_season_cap
-    CHECK (cost_cap_amount >= 0)
-) ENGINE = InnoDB;
+<div class="wb-columns">
 
-CREATE TABLE track (
-  track_id  INT          NOT NULL AUTO_INCREMENT,
-  name      VARCHAR(32)  NOT NULL,
-  country   VARCHAR(32)  NOT NULL,
-  length_km DECIMAL(5,3) NOT NULL,
-  laps      SMALLINT     NOT NULL,
-  PRIMARY KEY (track_id),
-  CONSTRAINT uq_track_name UNIQUE (name),
-  CONSTRAINT ck_track_length CHECK (length_km > 0),
-  CONSTRAINT ck_track_laps CHECK (laps > 0)
-) ENGINE = InnoDB;
+![MySQL Workbench: season, lines 7 to 22](../report/figures/workbench/schema/season.png)
 
-CREATE TABLE team (
-  team_id      INT         NOT NULL AUTO_INCREMENT,
-  name         VARCHAR(32) NOT NULL,
-  base_country VARCHAR(32) NOT NULL,
-  founded_year SMALLINT    NULL,
-  PRIMARY KEY (team_id),
-  CONSTRAINT uq_team_name UNIQUE (name)
-) ENGINE = InnoDB;
+![MySQL Workbench: track, lines 24 to 36](../report/figures/workbench/schema/track.png)
 
-CREATE TABLE driver (
-  driver_id     INT         NOT NULL AUTO_INCREMENT,
-  name          VARCHAR(32) NOT NULL,
-  nationality   VARCHAR(32) NOT NULL,
-  date_of_birth DATE        NOT NULL,
-  license_no    VARCHAR(32) NOT NULL,
-  PRIMARY KEY (driver_id),
-  CONSTRAINT uq_driver_license UNIQUE (license_no)
-) ENGINE = InnoDB;
+![MySQL Workbench: team, lines 38 to 47](../report/figures/workbench/schema/team.png)
 
-CREATE TABLE points_scheme (
-  position SMALLINT NOT NULL,
-  points   SMALLINT NOT NULL,
-  PRIMARY KEY (position),
-  CONSTRAINT ck_scheme_position CHECK (position > 0),
-  CONSTRAINT ck_scheme_points CHECK (points >= 0)
-) ENGINE = InnoDB;
+![MySQL Workbench: driver, lines 49 to 59](../report/figures/workbench/schema/driver.png)
 
-CREATE TABLE race (
-  race_id   INT      NOT NULL AUTO_INCREMENT,
-  season_id INT      NOT NULL,
-  track_id  INT      NOT NULL,
-  round_no  SMALLINT NOT NULL,
-  race_date DATE     NOT NULL,
-  status    ENUM('scheduled','completed','finalized')
-            NOT NULL DEFAULT 'scheduled',
-  PRIMARY KEY (race_id),
-  CONSTRAINT uq_race_round
-    UNIQUE (season_id, round_no),
-  CONSTRAINT uq_race_track
-    UNIQUE (season_id, track_id),
-  CONSTRAINT uq_race_date
-    UNIQUE (season_id, race_date),
-  CONSTRAINT fk_race_season FOREIGN KEY (season_id)
-    REFERENCES season (season_id) ON DELETE RESTRICT,
-  CONSTRAINT fk_race_track FOREIGN KEY (track_id)
-    REFERENCES track (track_id) ON DELETE RESTRICT,
-  CONSTRAINT ck_race_round CHECK (round_no > 0)
-) ENGINE = InnoDB;
+![MySQL Workbench: points_scheme, lines 61 to 69](../report/figures/workbench/schema/points_scheme.png)
 
-CREATE TABLE contract (
-  contract_id INT           NOT NULL AUTO_INCREMENT,
-  driver_id   INT           NOT NULL,
-  team_id     INT           NOT NULL,
-  role        ENUM('race','reserve') NOT NULL,
-  salary      DECIMAL(14,2) NULL,
-  start_date  DATE          NOT NULL,
-  -- NULL = open-ended contract
-  end_date    DATE          NULL,
-  PRIMARY KEY (contract_id),
-  CONSTRAINT fk_contract_driver
-    FOREIGN KEY (driver_id)
-    REFERENCES driver (driver_id) ON DELETE RESTRICT,
-  CONSTRAINT fk_contract_team FOREIGN KEY (team_id)
-    REFERENCES team (team_id) ON DELETE RESTRICT,
-  CONSTRAINT ck_contract_dates
-    CHECK (end_date IS NULL
-      OR end_date >= start_date),
-  CONSTRAINT ck_contract_salary CHECK (salary >= 0)
-) ENGINE = InnoDB;
+![MySQL Workbench: race, lines 71 to 93](../report/figures/workbench/schema/race.png)
 
-CREATE TABLE race_result (
-  race_id        INT      NOT NULL,
-  driver_id      INT      NOT NULL,
-  team_id        INT      NOT NULL,
-  quali_time_ms  INT      NULL,
-  quali_pos      SMALLINT NULL,
-  grid_pos       SMALLINT NULL,
-  laps_completed SMALLINT NULL,
-  total_time_ms  INT      NULL,
-  status         ENUM('finished','dnf','dns')
-                 NOT NULL,
-  -- filled when the race is finalized
-  final_pos      SMALLINT NULL,
-  PRIMARY KEY (race_id, driver_id),
-  CONSTRAINT uq_result_final
-    UNIQUE (race_id, final_pos),
-  CONSTRAINT fk_result_race FOREIGN KEY (race_id)
-    REFERENCES race (race_id) ON DELETE RESTRICT,
-  CONSTRAINT fk_result_driver FOREIGN KEY (driver_id)
-    REFERENCES driver (driver_id) ON DELETE RESTRICT,
-  CONSTRAINT fk_result_team FOREIGN KEY (team_id)
-    REFERENCES team (team_id) ON DELETE RESTRICT,
-  CONSTRAINT ck_result_times
-    CHECK (quali_time_ms >= 0
-      AND total_time_ms >= 0),
-  CONSTRAINT ck_result_laps
-    CHECK (laps_completed >= 0),
-  CONSTRAINT ck_result_pos
-    CHECK (quali_pos > 0 AND grid_pos > 0
-      AND final_pos > 0),
-  CONSTRAINT ck_result_finished
-    CHECK (status <> 'finished'
-      OR (total_time_ms IS NOT NULL
-        AND laps_completed IS NOT NULL)),
-  CONSTRAINT ck_result_classified
-    CHECK (final_pos IS NULL
-      OR status = 'finished')
-) ENGINE = InnoDB;
+![MySQL Workbench: contract, lines 95 to 116](../report/figures/workbench/schema/contract.png)
 
-CREATE TABLE lap (
-  race_id         INT      NOT NULL,
-  driver_id       INT      NOT NULL,
-  lap_no          SMALLINT NOT NULL,
-  lap_time_ms     INT      NOT NULL,
-  -- NULL = no pit stop on this lap
-  pit_duration_ms INT      NULL,
-  PRIMARY KEY (race_id, driver_id, lap_no),
-  CONSTRAINT fk_lap_race FOREIGN KEY (race_id)
-    REFERENCES race (race_id) ON DELETE RESTRICT,
-  CONSTRAINT fk_lap_driver FOREIGN KEY (driver_id)
-    REFERENCES driver (driver_id) ON DELETE RESTRICT,
-  CONSTRAINT ck_lap_no CHECK (lap_no > 0),
-  CONSTRAINT ck_lap_times
-    CHECK (lap_time_ms >= 0 AND pit_duration_ms >= 0)
-) ENGINE = InnoDB;
+![MySQL Workbench: race_result, lines 118 to 157](../report/figures/workbench/schema/race_result.png)
 
-CREATE TABLE app_user (
-  user_id       INT          NOT NULL AUTO_INCREMENT,
-  username      VARCHAR(32)  NOT NULL,
-  -- bcrypt hash computed in Python
-  password_hash VARCHAR(128) NOT NULL,
-  role          ENUM('public','steward',
-                     'manager','admin') NOT NULL,
-  -- set for team managers only
-  team_id       INT          NULL,
-  created_at    DATETIME    
-                NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (user_id),
-  CONSTRAINT uq_user_username UNIQUE (username),
-  CONSTRAINT fk_user_team FOREIGN KEY (team_id)
-    REFERENCES team (team_id) ON DELETE RESTRICT,
-  CONSTRAINT ck_user_team
-    CHECK ((role = 'manager')
-      = (team_id IS NOT NULL))
-) ENGINE = InnoDB;
+![MySQL Workbench: lap, lines 159 to 176](../report/figures/workbench/schema/lap.png)
 
-CREATE TABLE audit_log (
-  log_id      BIGINT       NOT NULL AUTO_INCREMENT,
-  -- NULL = change made outside the application
-  app_user_id INT          NULL,
-  db_account  VARCHAR(128) NOT NULL,
-  table_name  VARCHAR(32)  NOT NULL,
-  action      VARCHAR(32)  NOT NULL,
-  row_pk      VARCHAR(128) NOT NULL,
-  old_values  JSON         NULL,
-  new_values  JSON         NULL,
-  changed_at  DATETIME    
-              NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (log_id),
-  CONSTRAINT fk_audit_user FOREIGN KEY (app_user_id)
-    REFERENCES app_user (user_id) ON DELETE RESTRICT
-) ENGINE = InnoDB;
+![MySQL Workbench: app_user, lines 178 to 198](../report/figures/workbench/schema/app_user.png)
 
-CREATE TABLE penalty (
-  penalty_id     INT         
-                 NOT NULL AUTO_INCREMENT,
-  race_id        INT          NOT NULL,
-  driver_id      INT          NOT NULL,
-  issued_by      INT          NOT NULL,
-  description    VARCHAR(255) NULL,
-  time_penalty_s SMALLINT     NOT NULL DEFAULT 0,
-  penalty_points TINYINT      NOT NULL DEFAULT 0,
-  is_dsq         BOOLEAN      NOT NULL DEFAULT FALSE,
-  issued_at      DATETIME    
-                 NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (penalty_id),
-  CONSTRAINT fk_penalty_race FOREIGN KEY (race_id)
-    REFERENCES race (race_id) ON DELETE RESTRICT,
-  CONSTRAINT fk_penalty_driver
-    FOREIGN KEY (driver_id)
-    REFERENCES driver (driver_id) ON DELETE RESTRICT,
-  CONSTRAINT fk_penalty_user FOREIGN KEY (issued_by)
-    REFERENCES app_user (user_id) ON DELETE RESTRICT,
-  CONSTRAINT ck_penalty_time
-    CHECK (time_penalty_s >= 0),
-  CONSTRAINT ck_penalty_points
-    CHECK (penalty_points BETWEEN 0 AND 12)
-) ENGINE = InnoDB;
+![MySQL Workbench: audit_log, lines 200 to 217](../report/figures/workbench/schema/audit_log.png)
 
-CREATE TABLE driver_ban (
-  ban_id         INT      NOT NULL AUTO_INCREMENT,
-  penalty_id     INT      NOT NULL,
-  banned_race_id INT      NOT NULL,
-  status         ENUM('scheduled','served')
-                 NOT NULL DEFAULT 'scheduled',
-  served_on      DATETIME NULL,
-  PRIMARY KEY (ban_id),
-  CONSTRAINT uq_ban_penalty UNIQUE (penalty_id),
-  CONSTRAINT fk_ban_penalty FOREIGN KEY (penalty_id)
-    REFERENCES penalty (penalty_id)
-      ON DELETE RESTRICT,
-  CONSTRAINT fk_ban_race FOREIGN KEY (banned_race_id)
-    REFERENCES race (race_id) ON DELETE RESTRICT,
-  CONSTRAINT ck_ban_served
-    CHECK ((status = 'served')
-      = (served_on IS NOT NULL))
-) ENGINE = InnoDB;
+![MySQL Workbench: penalty, lines 219 to 245](../report/figures/workbench/schema/penalty.png)
 
-CREATE TABLE expense (
-  expense_id   INT           NOT NULL AUTO_INCREMENT,
-  team_id      INT           NOT NULL,
-  season_id    INT           NOT NULL,
-  category     ENUM('staff','aerodynamics',
-                 'power_unit','logistics',
-                 'marketing','driver_salary')
-                 NOT NULL,
-  amount       DECIMAL(14,2) NOT NULL,
-  expense_date DATE          NOT NULL,
-  description  VARCHAR(255)  NULL,
-  PRIMARY KEY (expense_id),
-  CONSTRAINT fk_expense_team FOREIGN KEY (team_id)
-    REFERENCES team (team_id) ON DELETE RESTRICT,
-  CONSTRAINT fk_expense_season
-    FOREIGN KEY (season_id)
-    REFERENCES season (season_id) ON DELETE RESTRICT,
-  CONSTRAINT ck_expense_amount CHECK (amount >= 0)
-) ENGINE = InnoDB;
-```
+![MySQL Workbench: driver_ban, lines 247 to 266](../report/figures/workbench/schema/driver_ban.png)
+
+![MySQL Workbench: expense, lines 268 to 288](../report/figures/workbench/schema/expense.png)
+
+</div>
 
 ### A.2 Views
 
-The 11 views of `db/03_views.sql`.
+The 11 views of `db/03_views.sql`, shown in MySQL Workbench 8.0.
 
-```sql
-USE rlms;
--- Provisional order and points, after penalties
-CREATE VIEW v_race_classification AS
-WITH pen AS (
-  SELECT race_id, driver_id,
-         SUM(time_penalty_s) AS penalty_s,
-         MAX(is_dsq) AS is_dsq
-  FROM penalty
-  GROUP BY race_id, driver_id
-), res AS (
-  SELECT rr.race_id, rr.driver_id, rr.team_id,
-         rr.status, rr.laps_completed, rr.grid_pos,
-         rr.total_time_ms
-           + COALESCE(pen.penalty_s, 0) * 1000
-           AS adjusted_time_ms,
-         COALESCE(pen.is_dsq, 0) AS is_dsq,
-         (rr.status = 'finished'
-           AND COALESCE(pen.is_dsq, 0) = 0)
-           AS is_classified
-  FROM race_result rr
-  LEFT JOIN pen ON pen.race_id = rr.race_id
-       AND pen.driver_id = rr.driver_id
-), ranked AS (
-  SELECT res.*,
-         CASE WHEN is_classified THEN
-           ROW_NUMBER() OVER (
-             PARTITION BY race_id
-             ORDER BY is_classified DESC,
-                      laps_completed DESC,
-                      adjusted_time_ms,
-                      grid_pos, driver_id)
-         END AS provisional_pos
-  FROM res
-)
-SELECT ranked.race_id, ranked.driver_id,
-       ranked.team_id, ranked.status, ranked.is_dsq,
-       ranked.laps_completed,
-       ranked.adjusted_time_ms,
-       ranked.provisional_pos,
-       COALESCE(ps.points, 0) AS provisional_points
-FROM ranked
-LEFT JOIN points_scheme ps
-       ON ps.position = ranked.provisional_pos;
+<div class="wb-columns">
 
--- Championship points, finalized races only
-CREATE VIEW v_driver_standings AS
-SELECT t.*,
-       RANK() OVER (
-         PARTITION BY season_id
-         ORDER BY total_points DESC, wins DESC)
-         AS standing
-FROM (
-  SELECT r.season_id, rr.driver_id,
-         d.name AS driver_name,
-         SUM(COALESCE(ps.points, 0)) AS total_points,
-         SUM(COALESCE(rr.final_pos = 1, 0)) AS wins
-  FROM race_result rr
-  JOIN race r ON r.race_id = rr.race_id
-       AND r.status = 'finalized'
-  JOIN driver d ON d.driver_id = rr.driver_id
-  LEFT JOIN points_scheme ps
-         ON ps.position = rr.final_pos
-  GROUP BY r.season_id, rr.driver_id, d.name
-) t;
+![MySQL Workbench: v_race_classification, lines 1 to 45](../report/figures/workbench/views/v_race_classification.png)
 
--- Marketing and driver salaries do not count
-CREATE VIEW v_cost_cap_status AS
-SELECT s.*,
-       CASE WHEN spent <= cost_cap_amount
-              THEN 'within_cap'
-            WHEN spent <= cost_cap_amount * 1.05
-              THEN 'minor'
-            ELSE 'material' END AS breach,
-       CASE WHEN spent <= cost_cap_amount
-              THEN 0
-            WHEN spent <= cost_cap_amount * 1.05
-              THEN 10
-            ELSE 25 END AS points_deduction
-FROM (
-  SELECT se.season_id, t.team_id,
-         t.name AS team_name, se.cost_cap_amount,
-         COALESCE(SUM(e.amount), 0) AS spent
-  FROM season se
-  CROSS JOIN team t
-  LEFT JOIN expense e
-         ON e.season_id = se.season_id
-        AND e.team_id = t.team_id
-        AND e.category NOT IN
-            ('marketing', 'driver_salary')
-  GROUP BY se.season_id, t.team_id, t.name,
-           se.cost_cap_amount
-) s;
+![MySQL Workbench: v_driver_standings, lines 47 to 68](../report/figures/workbench/views/v_driver_standings.png)
 
--- Finalized races, minus the cost-cap deduction
-CREATE VIEW v_constructor_standings AS
-SELECT t.*,
-       RANK() OVER (
-         PARTITION BY season_id
-         ORDER BY total_points DESC, wins DESC)
-         AS standing
-FROM (
-  SELECT r.season_id, rr.team_id, c.team_name,
-         SUM(COALESCE(ps.points, 0)) AS race_points,
-         c.points_deduction,
-         SUM(COALESCE(ps.points, 0))
-           - c.points_deduction AS total_points,
-         SUM(COALESCE(rr.final_pos = 1, 0)) AS wins
-  FROM race_result rr
-  JOIN race r ON r.race_id = rr.race_id
-       AND r.status = 'finalized'
-  JOIN v_cost_cap_status c
-       ON c.season_id = r.season_id
-       AND c.team_id = rr.team_id
-  LEFT JOIN points_scheme ps
-         ON ps.position = rr.final_pos
-  GROUP BY r.season_id, rr.team_id, c.team_name,
-           c.points_deduction
-) t;
+![MySQL Workbench: v_cost_cap_status, lines 70 to 98](../report/figures/workbench/views/v_cost_cap_status.png)
 
--- Last 12 months, after the last served ban
-CREATE VIEW v_driver_active_points AS
-SELECT d.driver_id, d.name AS driver_name,
-       COALESCE(SUM(p.penalty_points), 0)
-         AS active_points
-FROM driver d
-LEFT JOIN (
-  SELECT p2.driver_id,
-         MAX(b.served_on) AS last_served
-  FROM driver_ban b
-  JOIN penalty p2 ON p2.penalty_id = b.penalty_id
-  WHERE b.status = 'served'
-  GROUP BY p2.driver_id
-) s ON s.driver_id = d.driver_id
-LEFT JOIN penalty p
-       ON p.driver_id = d.driver_id
-      AND p.issued_at > NOW() - INTERVAL 12 MONTH
-      AND (s.last_served IS NULL
-           OR p.issued_at > s.last_served)
-GROUP BY d.driver_id, d.name;
+![MySQL Workbench: v_constructor_standings, lines 100 to 126](../report/figures/workbench/views/v_constructor_standings.png)
 
-CREATE VIEW v_team_daily_expense AS
-SELECT team_id, expense_date,
-       SUM(amount) AS total_amount
-FROM expense
-GROUP BY team_id, expense_date;
+![MySQL Workbench: v_driver_active_points, lines 128 to 149](../report/figures/workbench/views/v_driver_active_points.png)
 
-CREATE VIEW v_team_monthly_expense AS
-SELECT team_id,
-       YEAR(expense_date) AS expense_year,
-       MONTH(expense_date) AS expense_month,
-       SUM(amount) AS total_amount
-FROM expense
-GROUP BY team_id, YEAR(expense_date),
-         MONTH(expense_date);
+![MySQL Workbench: v_team_daily_expense, lines 151 to 157](../report/figures/workbench/views/v_team_daily_expense.png)
 
-CREATE VIEW v_team_annual_expense AS
-SELECT team_id,
-       YEAR(expense_date) AS expense_year,
-       SUM(amount) AS total_amount
-FROM expense
-GROUP BY team_id, YEAR(expense_date);
+![MySQL Workbench: v_team_monthly_expense, lines 159 to 168](../report/figures/workbench/views/v_team_monthly_expense.png)
 
--- Equal times are all shown
-CREATE VIEW v_fastest_laps AS
-SELECT race_id, driver_id, lap_no, lap_time_ms
-FROM (
-  SELECT race_id, driver_id, lap_no, lap_time_ms,
-         RANK() OVER (
-           PARTITION BY race_id
-           ORDER BY lap_time_ms) AS rk
-  FROM lap
-) x
-WHERE rk = 1;
+![MySQL Workbench: v_team_annual_expense, lines 170 to 177](../report/figures/workbench/views/v_team_annual_expense.png)
 
-CREATE VIEW v_avg_pit_stop_by_team AS
-SELECT r.season_id, rr.team_id,
-       COUNT(*) AS pit_stops,
-       AVG(l.pit_duration_ms) AS avg_pit_ms
-FROM lap l
-JOIN race_result rr
-     ON rr.race_id = l.race_id
-     AND rr.driver_id = l.driver_id
-JOIN race r ON r.race_id = l.race_id
-WHERE l.pit_duration_ms IS NOT NULL
-GROUP BY r.season_id, rr.team_id;
+![MySQL Workbench: v_fastest_laps, lines 179 to 191](../report/figures/workbench/views/v_fastest_laps.png)
 
--- One row per pair of teammates in each race
-CREATE VIEW v_teammate_comparison AS
-SELECT a.race_id, a.team_id,
-       a.driver_id AS driver_a,
-       b.driver_id AS driver_b,
-       a.final_pos AS final_pos_a,
-       b.final_pos AS final_pos_b,
-       a.quali_time_ms - b.quali_time_ms
-         AS quali_gap_ms
-FROM race_result a
-JOIN race_result b
-     ON b.race_id = a.race_id
-     AND b.team_id = a.team_id
-     AND b.driver_id > a.driver_id
-JOIN race r ON r.race_id = a.race_id
-     AND r.status = 'finalized';
-```
+![MySQL Workbench: v_avg_pit_stop_by_team, lines 193 to 205](../report/figures/workbench/views/v_avg_pit_stop_by_team.png)
+
+![MySQL Workbench: v_teammate_comparison, lines 207 to 224](../report/figures/workbench/views/v_teammate_comparison.png)
+
+</div>
 
 ### A.3 Stored Procedures
 
-The 3 procedures of `db/04_routines.sql`.
+The 3 procedures of `db/04_routines.sql`, shown in MySQL Workbench 8.0.
 
-```sql
-USE rlms;
+![MySQL Workbench: sp_schedule_race, lines 1 to 33](../report/figures/workbench/procedures/sp_schedule_race.png)
 
-DELIMITER //
+![MySQL Workbench: sp_record_penalty, lines 35 to 80](../report/figures/workbench/procedures/sp_record_penalty.png)
 
--- Race scheduling
-CREATE PROCEDURE sp_schedule_race(
-    IN p_season INT, IN p_track INT, IN p_round SMALLINT, IN p_date DATE,
-    OUT p_race_id INT
-)
-BEGIN
-    DECLARE v_start, v_end DATE;
-    DECLARE EXIT HANDLER FOR SQLEXCEPTION
-    BEGIN
-        ROLLBACK;
-        RESIGNAL;
-    END;
-    START TRANSACTION;
-    SELECT start_date, end_date INTO v_start, v_end
-    FROM season WHERE season_id = p_season FOR UPDATE;
-    IF v_start IS NULL OR p_date IS NULL OR p_date NOT BETWEEN v_start AND v_end THEN
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'The race date is outside the season';
-    ELSEIF EXISTS (SELECT 1 FROM race WHERE season_id = p_season AND round_no = p_round) THEN
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'This round number is already used';
-    ELSEIF EXISTS (SELECT 1 FROM race WHERE season_id = p_season AND track_id = p_track) THEN
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'This track is already used this season';
-    ELSEIF EXISTS (SELECT 1 FROM race WHERE season_id = p_season AND race_date = p_date) THEN
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'There is already a race on this date';
-    END IF;
-    INSERT INTO race(season_id, track_id, round_no, race_date, status)
-    VALUES (p_season, p_track, p_round, p_date, 'scheduled');
-    SET p_race_id = LAST_INSERT_ID();
-    COMMIT;
-END//
-
--- Penalties and bans
-CREATE PROCEDURE sp_record_penalty(
-    IN p_race INT, IN p_driver INT, IN p_user INT, IN p_text VARCHAR(255),
-    IN p_time_s SMALLINT, IN p_points TINYINT, IN p_dsq BOOLEAN,
-    OUT p_penalty_id INT, OUT p_ban_id INT
-)
-BEGIN
-    DECLARE v_date DATE;
-    DECLARE v_driver, v_points, v_next INT;
-    DECLARE EXIT HANDLER FOR SQLEXCEPTION
-    BEGIN
-        ROLLBACK;
-        RESIGNAL;
-    END;
-    START TRANSACTION;
-    SELECT race_date INTO v_date FROM race WHERE race_id = p_race FOR UPDATE;
-    SELECT driver_id INTO v_driver FROM driver WHERE driver_id = p_driver FOR UPDATE;
-    IF NOT EXISTS (SELECT 1 FROM race_result WHERE race_id = p_race AND driver_id = p_driver) THEN
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'This driver has no result in this race';
-    END IF;
-    INSERT INTO penalty(race_id, driver_id, issued_by, description,
-        time_penalty_s, penalty_points, is_dsq)
-    VALUES (p_race, p_driver, p_user, p_text, p_time_s, p_points, p_dsq);
-    SET p_penalty_id = LAST_INSERT_ID();
-    SET p_ban_id = NULL;
-    SELECT active_points INTO v_points FROM v_driver_active_points WHERE driver_id = p_driver;
-
-    IF v_points >= 12 AND NOT EXISTS (
-        SELECT 1 FROM driver_ban b JOIN penalty p ON b.penalty_id = p.penalty_id
-        WHERE p.driver_id = p_driver AND b.status = 'scheduled'
-    ) THEN
-        SELECT r.race_id INTO v_next FROM race r
-        WHERE r.race_date > v_date AND r.status <> 'finalized'
-            AND NOT EXISTS (
-                SELECT 1 FROM race_result rr
-                WHERE rr.race_id = r.race_id AND rr.driver_id = p_driver FOR SHARE
-            )
-        ORDER BY r.race_date, r.race_id LIMIT 1 FOR UPDATE;
-        IF v_next IS NULL THEN
-            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'No later race is scheduled, so the ban cannot be set';
-        END IF;
-        INSERT INTO driver_ban(penalty_id, banned_race_id) VALUES (p_penalty_id, v_next);
-        SET p_ban_id = LAST_INSERT_ID();
-    END IF;
-    COMMIT;
-END//
-
--- Race finalization
-CREATE PROCEDURE sp_finalize_race(IN p_race INT)
-BEGIN
-    DECLARE v_status VARCHAR(16);
-    DECLARE EXIT HANDLER FOR SQLEXCEPTION
-    BEGIN
-        ROLLBACK;
-        DROP TEMPORARY TABLE IF EXISTS tmp_rlms_positions;
-        RESIGNAL;
-    END;
-    START TRANSACTION;
-    SELECT status INTO v_status FROM race WHERE race_id = p_race FOR UPDATE;
-    IF v_status IS NULL OR v_status <> 'completed' THEN
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Only a completed race can be finalized';
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM race_result WHERE race_id = p_race) THEN
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'This race has no results';
-    END IF;
-    CREATE TEMPORARY TABLE tmp_rlms_positions AS
-        SELECT driver_id, provisional_pos
-        FROM v_race_classification WHERE race_id = p_race;
-    UPDATE race_result rr JOIN tmp_rlms_positions t ON t.driver_id = rr.driver_id
-    SET rr.final_pos = t.provisional_pos WHERE rr.race_id = p_race;
-    DROP TEMPORARY TABLE tmp_rlms_positions;
-    UPDATE driver_ban SET status = 'served', served_on = NOW()
-    WHERE banned_race_id = p_race AND status = 'scheduled';
-    UPDATE race SET status = 'finalized' WHERE race_id = p_race;
-    COMMIT;
-END//
-
-DELIMITER ;
-```
+![MySQL Workbench: sp_finalize_race, lines 82 to 112](../report/figures/workbench/procedures/sp_finalize_race.png)
 
 </div>
 

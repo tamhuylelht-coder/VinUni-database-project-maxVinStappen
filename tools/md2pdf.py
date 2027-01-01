@@ -61,7 +61,7 @@ RIGHT_COLUMN = {"team", "race_result", "audit_log", "driver_ban", "lap_part",
                 "v_driver_standings", "v_driver_active_points", "v_avg_pit_stop_by_team"}
 NEW_ROW = {"v_constructor_standings"}
 # Sections that start a new page so that their tables and figures stay together.
-NEW_PAGE = {"A.4", "7.4"}
+NEW_PAGE = {"A.2", "A.4", "7.4"}
 
 
 def font(name, file, weight="normal", style="normal"):
@@ -158,6 +158,13 @@ p, li { word-spacing: -.5pt; }
 
 .math { text-align: center; font-style: italic; margin: 8pt 0 3pt; }
 
+img.wb { display: block; max-width: 100%; border: .6pt solid #c3ccd8; break-inside: avoid; }
+p:has(> img.wb) { text-indent: 0; margin: 4pt 0; break-inside: avoid; }
+img.wb + img.wb, img.wb ~ img.wb { margin-top: 3pt; }
+.wb-columns { columns: 2; column-gap: 14pt; }
+.wb-columns > :first-child, .wb-columns > :first-child p { margin-top: 0; }
+.wbfig { break-inside: avoid; max-width: 100%; margin-bottom: 7pt; }
+.wbfig .caption { font-size: 9pt; line-height: 11pt; margin: 2pt 0 0; }
 /* figures */
 .erd-page { page: full; break-before: page; break-after: page; text-align: center; height: 250mm;
             display: flex; flex-direction: column; justify-content: center; }
@@ -387,6 +394,11 @@ def fix_links(children, base):
                 if not target.is_file():
                     sys.exit(f"Missing image: {src}")
                 child.attrSet("src", target.as_uri())
+                if "workbench" in target.parts:
+                    # Saved at 2 pixels per screen pixel; one screen pixel is .524pt on paper
+                    width = int.from_bytes(target.read_bytes()[16:20], "big")
+                    child.attrSet("class", "wb")
+                    child.attrSet("style", f"width:{width * .262:.1f}pt")
         elif child.type == "link_open":
             href = child.attrGet("href")
             dropping = not href.startswith(("http://", "https://", "mailto:", "#"))
@@ -454,6 +466,11 @@ def render(md_path):
         body = before + after[:cut] + page + after[cut:]
     body = re.sub(r"<p>(<img [^>]*>)</p>\s*<p><strong>(Figure [^<]*)</strong></p>",
                   r'<div class="figure">\1<div class="caption">\2</div></div>', body)
+
+    # Name each appendix screenshot below it
+    body = re.sub(r'<p>(<img [^>]*alt="MySQL Workbench: ([^"]*)"[^>]*style="(width:[^"]*)"[^>]*>)</p>',
+                  lambda m: (f'<div class="wbfig" style="{m[3]}"><p>{m[1]}</p><div class="caption">{m[2]}</div></div>'
+                             if re.search(r"workbench/(schema|views|procedures)/", m[1]) else m[0]), body)
 
     body = "".join(sql_columns(part) for part in re.split(r"(?=<h[23])", body))
     body = re.sub(r"(<span>References</span></h2>\s*)<ol>", r'\1<ol class="refs">', body)
