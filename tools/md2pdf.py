@@ -1,6 +1,7 @@
 """Turn a project Markdown document into a report PDF with the LaTeX report layout.
 
-    python tools/md2pdf.py docs/markdown/final-report.md -o work/final-report.pdf
+    python tools/md2pdf.py                                   # the final report
+    python tools/md2pdf.py docs/markdown/design-document.md  # another document
 
 The layout copies the project's LaTeX `report` class setup: US Letter, 2.5 cm margins,
 Latin Modern (Computer Modern), ruled chapter headings, captions under tables, a
@@ -18,6 +19,7 @@ import datetime as dt
 import html
 import re
 import sys
+import tempfile
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -27,6 +29,9 @@ from pypdf import PdfReader
 
 ROOT = Path(__file__).resolve().parents[1]
 FONTS = ROOT / "tools" / "fonts"
+SOURCE = ROOT / "docs" / "markdown" / "final-report.md"
+# Folder of each PDF. Other documents are written next to their Markdown file.
+FOLDERS = {"final-report": "docs/report", "design-document": "docs/design-document"}
 
 # Column layout of each table, copied from the LaTeX sources and keyed by the header row.
 # "l"/"c" = natural width, "X" = takes the remaining width, a length = fixed width.
@@ -44,13 +49,16 @@ TABLES = {
     ("Trigger Group", "Tables", "Purpose"): ("3.6cm 3.6cm X", ""),
     ("Index", "Columns", "Supported Query"): ("l 7.6cm X", ""),
     ("Team Member", "Role", "Responsibilities"): ("3.9cm 3.5cm 7.5cm", "boxed"),
+    ("Role", "First Page", "Protected Pages"): ("l l X", ""),
+    ("Test Suite", "Covers", "Passed"): ("l X c", ""),
+    ("Service", "Image", "Task"): ("l l X", ""),
 }
 # Appendix listings that start the right-hand column, and that start a new pair of columns.
 RIGHT_COLUMN = {"team", "race_result", "audit_log", "driver_ban", "lap_part",
                 "v_driver_standings", "v_driver_active_points", "v_avg_pit_stop_by_team"}
 NEW_ROW = {"v_constructor_standings"}
 # Sections that start a new page so that their tables and figures stay together.
-NEW_PAGE = {"7.5", "A.4"}
+NEW_PAGE = {"A.4"}
 
 
 def font(name, file, weight="normal", style="normal"):
@@ -462,18 +470,19 @@ def launch(playwright):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("source", type=Path, help="Markdown file")
-    parser.add_argument("-o", "--output", type=Path, help="PDF file (default: work/<name>.pdf)")
+    parser.add_argument("source", type=Path, nargs="?", default=SOURCE, help="Markdown file (default: the final report)")
+    parser.add_argument("-o", "--output", type=Path, help="PDF file (default: RLMS-<name>.pdf in the folder of the document)")
     args = parser.parse_args()
     source = args.source.resolve()
-    output = (args.output or ROOT / "work" / f"{source.stem}.pdf").resolve()
+    folder = ROOT / FOLDERS[source.stem] if source.stem in FOLDERS else source.parent
+    output = (args.output or folder / f"RLMS-{source.stem}.pdf").resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
-    page_html = output.with_suffix(".tmp.html")
 
     cover, body, toc = render(source)
     title = source.read_text(encoding="utf-8").split("\n", 1)[0].lstrip("# ")
 
-    with sync_playwright() as playwright:
+    with sync_playwright() as playwright, tempfile.TemporaryDirectory() as temporary:
+        page_html = Path(temporary) / "report.html"
         browser = launch(playwright)
         page = browser.new_page()
 
@@ -493,7 +502,6 @@ def main():
         print_pdf(pages)
         browser.close()
 
-    page_html.unlink()
     if missing:
         print(f"Warning: no page number for {missing}")
     print(f"Wrote {output} ({len(PdfReader(output).pages)} pages, {len(toc)} contents entries)")

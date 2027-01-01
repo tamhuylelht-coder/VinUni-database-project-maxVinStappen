@@ -1,3 +1,3 @@
 # docs/slides/
 
-`outline.md` (D91) and the slide deck and PDF (D92, D93).
+`outline.md` has the content of each slide and the steps of the live demo. The slide deck and its PDF are added here.

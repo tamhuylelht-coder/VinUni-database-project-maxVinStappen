@@ -35,8 +35,8 @@ return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
 
 - There are five accounts: one for each role and `rlms_auth` for login.
 - Stewards add penalties and finalize races only through procedures.
-- The new view `v_final_penalties` hides penalties until the race is finalized. The database now has 12 views.
-- Test: 26 of 26 checks passed (6 allowed, 20 refused).
+- The new view `v_final_penalties` hides penalties until the race is finalized. The view `v_race_entries` shows stewards the drivers under contract without their salaries. The database now has 13 views.
+- Test: 29 of 29 checks passed (8 allowed, 21 refused). The screenshot shows the first run, with 26 checks.
 - Known gap: the steward account can set `race.status` to `finalized` without the procedure. The website never does this.
 
 Code: `db/08_roles.sh`. Screenshot: `04-accounts.png`.
@@ -78,7 +78,7 @@ run(g.db, 'SET @app_user_id = %s', g.user.get('user_id'))
 ## 6.2 User access (Tam)
 
 - Standings, calendar and race pages need no login.
-- After login, stewards see the calendar, managers their team and admins the drivers.
+- After login, stewards see race control, managers their team and admins the overview.
 - `require_role` protects every other page and returns error 403.
 - The role is read again on each request, so a change takes effect immediately.
 - A manager's team comes from the account, never from the address.

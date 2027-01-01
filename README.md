@@ -44,8 +44,10 @@ RLMS keeps these records consistent. The project has three objectives:
 - **Contracts:** overlapping contracts and a third race driver in one team are rejected.
 - **Cost cap:** team spending is compared with the season cap, and a breach costs constructor points.
 - **Team overview:** a manager sees the laps, contracts and expenses of their own team.
-- **Administration:** records can be searched, added, edited and deleted.
-- **Audit log:** changes to results, penalties, contracts, expenses and users are recorded and cannot be edited.
+- **Race workspace:** a steward sees which round needs work and follows three steps: results, penalties, review. The page warns before a penalty causes a ban.
+- **Record pages:** an administrator opens a driver, team, season, track or race and sees everything connected to it. An overview lists what needs attention.
+- **Forms that help:** a rejected form keeps its values and shows the reason.
+- **Audit log:** changes to results, penalties, contracts, expenses and users are recorded with the old and new values and cannot be edited.
 
 ## Tech Stack
 
@@ -82,11 +84,17 @@ app/                 Flask application
 db/                  SQL scripts, run in number order (01 to 08)
   demo/              demo reset and demo steps
   perf/              large dataset and query tuning
+  tests/             tests of the league rules
   generate_seed.py   writes the demo data, 06_seed.sql
-tests/               one folder of checks per member
+tests/               website and permission checks, one folder per member
 docs/
   markdown/          report sources
+  report/            final report PDF and figures
+  design-document/   submitted design document
+  slides/            slide outline
   evidence/          screenshots and test output
+  test_results.md    commands and latest results
+backups/             local database dumps, not in Git
 tools/               PDF builder
 docker-compose.yml   starts the whole system
 .env.example         settings to copy into .env
@@ -187,7 +195,7 @@ To check layout and chart rendering against a running demo, install Chrome and t
 
 1. Create a branch named `yourname/task`.
 2. Make your change. Indent with tabs, and start a block of code with a short comment.
-3. Run the checks that cover your change. The commands are in [tests/khanh/](tests/khanh/README.md). Some of them reset the demo data.
+3. Run the checks that cover your change. The commands and latest results are in [docs/test_results.md](docs/test_results.md). Some of them reset the demo data.
 4. Open a pull request. Another member reviews it before it is merged into `main`.
 
 Report a problem through [GitHub Issues](https://github.com/tamhuylelht-coder/VinUni-database-project-maxVinStappen/issues).
@@ -203,7 +211,7 @@ Report a problem through [GitHub Issues](https://github.com/tamhuylelht-coder/Vi
 
 The code is released under the [MIT License](LICENSE). Bootstrap, Chart.js, Exo 2 and Inter keep their own licenses in [app/static/vendor/](app/static/vendor/). The fonts used by the PDF builder are covered by the [GUST Font License](tools/fonts/NOTICE.md).
 
-The original vector car illustration uses the [Mercedes-AMG W15 side profile](https://www.mercedesamgf1.com/cars/2024) as its visual reference. Team and sponsor marks belong to their respective owners. The fictional league has no affiliation with them.
+The car illustration is an original drawing of a generic open-wheel car. It shows no real team, brand or sponsor.
 
 ## Acknowledgements
 
