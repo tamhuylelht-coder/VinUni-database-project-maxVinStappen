@@ -4,6 +4,10 @@ from conftest import ACCOUNTS
 
 # Each private page and the only role that may open it
 PAGES = {
+	"/admin": "admin",
+	"/admin/drivers/3": "admin",
+	"/admin/search?q=co": "admin",
+	"/steward": "steward",
 	"/admin/drivers": "admin",
 	"/admin/drivers/new": "admin",
 	"/admin/audit": "admin",

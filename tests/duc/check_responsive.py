@@ -15,9 +15,9 @@ BASE = os.getenv('RLMS_URL', 'http://127.0.0.1:5000').rstrip('/')
 WIDTHS = (320, 390, 768, 844, 1024, 1440)
 ROUTES = {
 	'': ['/standings', '/calendar', '/races/28', '/login'],
-	'steward': ['/calendar', '/steward/races/29/results', '/steward/races/29/penalties', '/steward/cost-cap'],
+	'steward': ['/steward', '/calendar', '/races/29', '/steward/races/30/results', '/steward/races/29/results', '/steward/races/29/penalties', '/steward/cost-cap'],
 	'manager_cobalt': ['/manager'],
-	'admin': ['/admin/drivers', '/admin/audit', '/admin/expenses', '/admin/users/new', '/admin/contracts/new'],
+	'admin': ['/admin', '/admin/drivers', '/admin/drivers/3', '/admin/teams/3', '/admin/seasons/3', '/admin/search?q=co', '/admin/audit', '/admin/expenses', '/admin/users/new', '/admin/contracts/new'],
 }
 
 

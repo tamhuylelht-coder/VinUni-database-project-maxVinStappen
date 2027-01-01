@@ -1,5 +1,7 @@
 # Khanh's tests
 
+Every test of the website redesign, with its cases and results, is listed in [session-tests.md](session-tests.md).
+
 Run from the repository root. They need Docker and MySQL 8.4 containers.
 
 ## Automatic checks

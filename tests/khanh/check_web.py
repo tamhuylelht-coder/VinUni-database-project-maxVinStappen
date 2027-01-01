@@ -1,5 +1,6 @@
 # Runs the demo through the website, then resets; needs docker compose up
 import http.cookiejar
+import os
 import re
 import subprocess
 import sys
@@ -11,7 +12,7 @@ from pathlib import Path
 import bcrypt
 
 ROOT = Path(__file__).resolve().parents[2]
-URL = 'http://localhost:5000'
+URL = os.environ.get('RLMS_URL', 'http://localhost:5000')
 PASSWORD = 'temporary-web-check'
 failures = []
 
@@ -84,6 +85,9 @@ try:
 	visitor = Browser()
 	for path in ('/standings', '/calendar', '/races/29', '/login'):
 		check(f'visitor opens {path}', visitor.open(path)[0] == 200)
+	dates = re.findall(r'class="c-race_date"[^>]*>\s*(\d{4}-\d\d-\d\d)', visitor.open('/calendar')[2])
+	check('calendar lists the latest race first', len(dates) > 1 and dates == sorted(dates, reverse=True), str(dates[:2]))
+	check('car shows no text or external image', not re.search('<text|<image|href="(?!#)', visitor.open('/static/car.svg')[2]))
 	for path in ('/manager', '/steward/cost-cap', '/admin/drivers'):
 		code = visitor.open(path)[0]
 		check(f'visitor refused {path}', code == 403, str(code))
@@ -96,7 +100,7 @@ try:
 
 	# Steward: the live demo
 	steward = Browser()
-	check('steward lands on the calendar', steward.login('check_steward')[1] == '/calendar')
+	check('steward lands on race control', steward.login('check_steward')[1] == '/steward')
 	cookie = next(c for c in steward.jar if c.name == 'session')
 	check('cookie is HttpOnly and SameSite=Lax', cookie.has_nonstandard_attr('HttpOnly')
 		and cookie.get_nonstandard_attr('SameSite') == 'Lax')
@@ -104,7 +108,7 @@ try:
 	steward.open('/steward/races/29/penalties')
 	page = steward.post('/steward/races/29/penalties', action='penalty', driver_id=3, description='Causing a collision',
 		time_penalty_s=5, penalty_points=2)[2]
-	check('penalty bans the driver from race 30', 'Banned from race 30' in page)
+	check('penalty bans the driver from race 30', 'Banned from round 10, Lago Verde' in page)
 	steward.open('/steward/races/30/results')
 	page = steward.post('/steward/races/30/results', action='save', driver_id=3, team_id=2, status='dns')[2]
 	check('banned result is refused on the page', 'This driver is banned from this race' in page)
@@ -124,7 +128,7 @@ try:
 
 	# Admin
 	admin = Browser()
-	check('admin lands on drivers', admin.login('check_admin')[1] == '/admin/drivers')
+	check('admin lands on the overview', admin.login('check_admin')[1] == '/admin')
 	check('admin reads the audit log', admin.open('/admin/audit')[0] == 200)
 finally:
 	# The documented Compose reset

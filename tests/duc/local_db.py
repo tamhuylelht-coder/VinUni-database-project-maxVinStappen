@@ -52,7 +52,14 @@ def database():
 		for filename in ("01_schema.sql", "02_indexes.sql", "03_views.sql", "04_routines.sql",
 							"05_triggers.sql", "tests/fixture.sql", "07_audit.sql"):
 			load(filename)
-		print("Schema, indexes, views, procedures, triggers, fixture and audit loaded.", flush=True)
+		# Accounts of the real application
+		for role in ("AUTH", "PUBLIC", "STEWARD", "MANAGER", "ADMIN"):
+			os.environ["RLMS_" + role + "_PASSWORD"] = secrets.token_hex(12)
+		os.environ.update(DB_HOST="127.0.0.1", DB_PORT=str(port), SECRET_KEY=secrets.token_hex(24))
+		names = [name for name in os.environ if name.startswith("RLMS_") and name.endswith("_PASSWORD")]
+		docker("exec", "-i", *[part for name in names for part in ("-e", name)], cid, "bash",
+				input=(ROOT / "db/08_roles.sh").read_bytes())
+		print("Schema, indexes, views, procedures, triggers, fixture, audit and roles loaded.", flush=True)
 		yield lambda **opts: connect(database="rlms", **opts)
 	finally:
 		docker("stop", "--time", "5", cid)
