@@ -88,7 +88,7 @@ Missing features or known limits, not failed tests.
 
 | Gap | State |
 | --- | --- |
-| The daily, monthly and annual expense views and the teammate comparison have no page | open |
+| The teammate comparison has no page | open |
 | Lists are filtered and sorted in the browser; only the administrator search uses SQL | open |
 
 ## Evidence

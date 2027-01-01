@@ -77,6 +77,9 @@ GRANT SELECT ON expense           TO rlms_manager;
 GRANT SELECT ON contract          TO rlms_manager;
 GRANT SELECT ON lap               TO rlms_manager;
 GRANT SELECT ON v_cost_cap_status TO rlms_manager;
+GRANT SELECT ON v_team_daily_expense   TO rlms_manager;
+GRANT SELECT ON v_team_monthly_expense TO rlms_manager;
+GRANT SELECT ON v_team_annual_expense  TO rlms_manager;
 
 -- Admin: reads everything and edits records, but cannot change the audit log,
 -- results or penalties, and cannot set the status of a race

@@ -80,7 +80,7 @@
 				{% elif key=='is_dsq' %}{{ 'Yes' if value else 'No' }}
 				{% elif key=='changes' %}{{ changes(row) }}
 				{% elif key=='active_points' %}<span data-amount="{{ value }}">{{ value }} of 12</span>
-				{% elif key in ['salary','amount','spent','cost_cap_amount'] %}<span data-amount="{{ value }}">{{ '{:,.2f}'.format(value|float) }}</span>
+				{% elif key in ['salary','amount','running','spent','cost_cap_amount'] %}<span data-amount="{{ value }}">{{ '{:,.2f}'.format(value|float) }}</span>
 				{% elif key in ['category','role','table_name'] %}{{ value|replace('_',' ')|title }}
 				{% elif key=='standing' %}<b class="rank">{{ value }}</b>
 				{% elif ranked and key in ['driver_name','team_name'] %}
