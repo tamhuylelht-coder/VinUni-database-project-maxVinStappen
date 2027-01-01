@@ -428,7 +428,7 @@ Table 3.6 describes the six views that supply the reports and charts.
 | `v_avg_pit_stop_by_team` | Pit stops per team and season | lap, race_result, race | pit_stops, avg_pit_ms |
 | `v_teammate_comparison` | Teammates compared in each finalized race | race_result, race | final_pos_a, final_pos_b, quali_gap_ms |
 
-The website shows the fastest laps and the average pit stops. The expense totals and the teammate comparison have no page yet and are read directly in MySQL.
+The website shows the fastest laps, the average pit stops and the daily, monthly and annual expense totals. The teammate comparison has no page yet and is read directly in MySQL.
 
 #### Limited Access
 
@@ -829,7 +829,7 @@ Each role starts on a page that shows its next task. Stewards and administrators
 
 **Figure 6.4: Record Page of a Driver**
 
-**Team manager.** The overview in Figure 6.5 shows the budget, expenses, contracts, laps and pit stops of one team.
+**Team manager.** The overview in Figure 6.5 shows the budget, expenses, contracts, laps and pit stops of one team. It also totals the spending of the team by year, month and day.
 
 ![Team overview](../evidence/tam/website/08-manager.png)
 
@@ -954,7 +954,7 @@ Testing and use of the system showed the following limits:
 - **Team isolation:** MySQL has no row-level security, so the application restricts a manager to one team.
 - **Corrections:** A penalty cannot be withdrawn on the website, and a finalized race cannot be reopened. A league with appeals would need both.
 - **Audit log:** Changes to seasons, tracks, teams, drivers and races are not recorded.
-- **Reports:** The daily, monthly and annual expenses and the teammate comparison exist as views but have no page on the website.
+- **Reports:** The teammate comparison exists as a view but has no page on the website.
 - **Lists:** The search boxes above tables and the column sorting run in the browser, not in SQL. A much longer list would need to be searched and paged by the database.
 - **Connection:** The website uses HTTP and is meant for one computer. HTTPS and secure cookies are needed before it is used on a network.
 - **Evaluation:** The pain points of the users come from the requirements and the tested workflows. No stewards or administrators of a real league were interviewed.
