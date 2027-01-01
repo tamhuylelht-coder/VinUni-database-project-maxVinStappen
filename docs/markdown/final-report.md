@@ -65,7 +65,7 @@ Functional requirements describe what the database must do for the league. In RL
 The database shall support the management of all league records:
 
 - Create, read, update and delete seasons, tracks, races, teams, drivers, contracts, expenses and users
-- Search, filter and sort these records on the website, with parameterized SQL for every query
+- Search, filter and sort these records on the website. All SQL statements are parameterized.
 
 ##### Race Results and Standings (FR2)
 
@@ -393,6 +393,13 @@ These views apply the following rules:
 - **Standings:** Only finalized races count, based on the stored final position. The number of wins separates equal points.
 - **Cost cap:** Marketing and driver salaries are not counted. A breach of up to 5% is minor and costs 10 constructor points. A larger breach is material and costs 25 points.
 
+The query below shows the effect on part of the 2025 constructor standings:
+
+![MySQL Workbench: query on the 2025 constructor standings](../report/figures/workbench/examples/standings-query.png)
+![MySQL Workbench: standings 4 to 8 of 2025](../report/figures/workbench/examples/standings-result.png)
+
+Without its deduction of 10 points, Cobalt Works would be ahead of Indigo Apex.
+
 #### Reports
 
 Table 3.6 describes the six views that supply the reports and charts.
@@ -408,7 +415,7 @@ Table 3.6 describes the six views that supply the reports and charts.
 | `v_avg_pit_stop_by_team` | Pit stops per team and season | lap, race_result, race | pit_stops, avg_pit_ms |
 | `v_teammate_comparison` | Teammates compared in each finalized race | race_result, race | final_pos_a, final_pos_b, quali_gap_ms |
 
-The website shows the fastest laps and the average pit stops. The expense totals and the teammate comparison have no page yet and are read directly in MySQL.
+The website shows the fastest laps, the average pit stops and the daily, monthly and annual expense totals. The teammate comparison has no page yet and is read directly in MySQL.
 
 #### Limited Access
 
@@ -437,16 +444,14 @@ The procedures take the following parameters. `OUT` parameters return values to 
 
 The excerpt below from `sp_record_penalty` decides whether a ban is due. A driver with a scheduled ban does not receive a second one:
 
-```sql
-IF v_points >= 12 AND NOT EXISTS (
-  SELECT 1 FROM driver_ban b
-  JOIN penalty p ON b.penalty_id = p.penalty_id
-  WHERE p.driver_id = p_driver
-    AND b.status = 'scheduled'
-) THEN
-```
+![MySQL Workbench: ban condition, lines 62 to 65 of db/04_routines.sql](../report/figures/workbench/examples/ban-rule.png)
 
 The ban applies to the next race that is not finalized and in which the driver has no result yet. If no such race exists, the procedure rejects the penalty and saves nothing.
+
+In the demonstration data, driver 3 has 10 active points. Recording 2 more points creates a ban for race 30:
+
+![MySQL Workbench: penalty of 2 points for driver 3](../report/figures/workbench/examples/ban-query.png)
+![MySQL Workbench: ban 2 for race 30](../report/figures/workbench/examples/ban-result.png)
 
 The tests confirmed that a repeated round, track or date is rejected, that 12 points ban the driver from the next race, that a scheduled race cannot be finalized, and that a time penalty changes the final order.
 
@@ -468,18 +473,12 @@ The names show the table and the event, for example `trg_contract_bi` for *befor
 
 The excerpt below from `trg_result_bi` rejects a banned driver. The message is shown to the user:
 
-```sql
-IF EXISTS (
-  SELECT 1 FROM driver_ban b
-  JOIN penalty p ON p.penalty_id = b.penalty_id
-  WHERE b.banned_race_id = NEW.race_id
-    AND p.driver_id = NEW.driver_id
-  FOR SHARE
-) THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT =
-    'This driver is banned from this race';
-END IF;
-```
+![MySQL Workbench: rule for banned drivers, lines 94 to 100 of db/05_triggers.sql](../report/figures/workbench/examples/banned-driver-rule.png)
+
+After that ban, a result for the driver in race 30 is rejected:
+
+![MySQL Workbench: result of a banned driver](../report/figures/workbench/examples/banned-insert.png)
+![MySQL Workbench: error 1644, this driver is banned from this race](../report/figures/workbench/examples/banned-insert-error.png)
 
 The tests confirmed that overlapping contracts and a third race driver are rejected while a reserve driver is accepted. Results and penalties of a finalized race could not be updated or deleted, one insert, update and delete of an expense created three audit rows, and the audit log itself could not be changed.
 
@@ -536,19 +535,15 @@ Each query was run with `EXPLAIN ANALYZE` on the generated dataset, first with i
 
 The laps query shows the largest change. Without the index, MySQL reads the whole table and discards every row of the other drivers:
 
-```text
--> Filter: (lap.driver_id = 59)
-   (actual time=40.5..168 rows=9929 loops=1)
-    -> Table scan on lap
-       (actual time=0.85..129 rows=712279 loops=1)
-```
+![MySQL Workbench: EXPLAIN of the laps query without the index](../report/figures/workbench/query-plans/explain-without-index-query.png)
+![MySQL Workbench: plan with type ALL and no key](../report/figures/workbench/query-plans/explain-without-index-result.png)
 
 With the index, MySQL goes directly to the rows of the driver. The index holds every column that the query reads, so the table itself is not touched:
 
-```text
--> Covering index lookup on lap using ix_lap_driver (driver_id=59)
-   (actual time=0.222..1.88 rows=9929 loops=1)
-```
+![MySQL Workbench: EXPLAIN of the laps query with the index](../report/figures/workbench/query-plans/explain-with-index-query.png)
+![MySQL Workbench: plan with key ix_lap_driver and Using index](../report/figures/workbench/query-plans/explain-with-index-result.png)
+
+The `rows` column of these plans is an estimate. The rows in Table 4.2 were counted by `EXPLAIN ANALYZE`. For these screenshots, `IGNORE INDEX` was used instead of hiding the index.
 
 The other two queries improve for the same reason. Before indexing, the penalty query scanned the whole table, and the expense query read the rows of all ten teams in the season.
 
@@ -598,6 +593,8 @@ The role and team are not stored in the cookie. They are read from `app_user` on
 
 Passwords are hashed with the bcrypt algorithm [5] in Python before they are sent to MySQL. Hashing works in one direction only, so the original password cannot be read from the database. The `password_hash` column stores the result.
 
+We first planned to hash and encrypt passwords with MySQL functions and changed to Python after our peer review [7]. The reviewers pointed out that hashing and encryption are different things, that MySQL hash functions do not add a salt by themselves, and that a plaintext password sent to MySQL could end up in a query log. Hashing in Python addresses all three points: passwords are hashed and not encrypted, each hash is salted, and MySQL receives only the hash.
+
 Each hash contains its own random salt, so two users with the same password have different hashes. The library `bcrypt` creates and checks the hashes with a cost factor of 12:
 
 ```python
@@ -618,7 +615,7 @@ Different users need different parts of the data. RLMS therefore defines four ro
 | Results, standings, calendar | Yes | Yes | Yes | Yes |
 | Public performance statistics | Yes | Yes | Yes | Yes |
 | Laps and pit stops | No | No | Own team | Yes |
-| Penalties and bans | Final only | Create until finalized | Final only | Yes |
+| Penalties and bans | Final only | Create until finalized | Final only | Read only |
 | Contracts and expenses | No | No | Own team | Yes |
 | Cost-cap status | No | View all teams | Own team | Yes |
 | Users, roles, audit log | No | No | No | Yes |
@@ -663,20 +660,17 @@ The tests confirmed the following:
 - `UPDATE` and `DELETE` on the log were rejected with the message `The audit log cannot be changed`.
 - A change that was rejected left no log row.
 
-This is the row written when a steward recorded a penalty in a test run from the MySQL client, which is why the database account is `root`. The values are shortened to the main columns:
+This is the row written when the penalty of Section 3.4 was recorded for the steward with user ID 2. The step was run in MySQL Workbench, which is why the database account is `root`. The query shows the main values:
 
-```text
-log_id       5
-app_user_id  2
-db_account   root@127.0.0.1
-table_name   penalty
-action       INSERT
-row_pk       penalty_id=33
-new_values   {"race_id": 29, "driver_id": 3, "penalty_points": 2,
-              "time_penalty_s": 5, "description": "Causing a collision"}
-```
+![MySQL Workbench: query on the audit log](../report/figures/workbench/examples/audit-query.png)
+![MySQL Workbench: audit row of the penalty](../report/figures/workbench/examples/audit-result.png)
 
 When the same step was made through the website, the log recorded the ID of the signed-in steward and the account `rlms_steward`.
+
+The log rejects a delete, even from `root`:
+
+![MySQL Workbench: delete on the audit log](../report/figures/workbench/examples/audit-delete.png)
+![MySQL Workbench: error 1644, the audit log cannot be changed](../report/figures/workbench/examples/audit-delete-error.png)
 
 The log has limits:
 
@@ -774,7 +768,7 @@ Each role starts on a page that shows its next task. Stewards and administrators
 
 **Figure 6.4: Record Page of a Driver**
 
-**Team manager.** The overview in Figure 6.5 shows the budget, expenses, contracts, laps and pit stops of one team.
+**Team manager.** The overview in Figure 6.5 shows the budget, expenses, contracts, laps and pit stops of one team. It also totals the spending of the team by year, month and day.
 
 ![Team overview](../evidence/tam/website/08-manager.png)
 
@@ -857,7 +851,7 @@ Eight defects were recorded and seven are fixed. The most serious one listed a r
 
 ### 7.2 Deployment
 
-The system starts with Docker Compose on a computer that has only Docker installed. Table 7.2 describes the two services.
+The system starts with Docker Compose on a computer that has Docker installed. Setting the password of the demonstration accounts also needs Python 3. Table 7.2 describes the two services.
 
 **Table 7.2: Docker Services**
 
@@ -869,11 +863,25 @@ The system starts with Docker Compose on a computer that has only Docker install
 The web service waits until the database is ready. The health check logs in as `rlms_public` and reads a table, so it succeeds only after every script has finished. The following steps rebuild the system:
 
 1. Copy `docker/.env.example` to `docker/.env` and fill in the values.
-2. Run `docker compose -f docker/docker-compose.yml up --build`.
-3. Create the first administrator with `docker compose -f docker/docker-compose.yml exec web flask create-user NAME admin`.
+2. Set the password of the demonstration accounts **before the first start**. In PowerShell, from the repository root:
+
+   ```powershell
+   pip install bcrypt==5.1.0
+   $env:DEMO_PASSWORD = "your-demo-password"
+   python db/generate_seed.py
+   ```
+
+   In Bash, use `DEMO_PASSWORD="your-demo-password" python db/generate_seed.py` instead of the last two lines.
+3. Run `docker compose -f docker/docker-compose.yml up --build`.
 4. Open `http://localhost:5000/login`.
 
-The first start also loads the demonstration data. Its five accounts, such as `steward` and `manager_cobalt`, use the password that was given to the data generator, so the administrator created in step 3 needs a different name from `admin`.
+The first start loads the demonstration data. Sign in as `admin`, `steward`, `manager_cobalt`, `manager_ember` or `public` with the password from step 2. The password stored in the repository is not published, so without step 2 these accounts cannot be used. In that case, create an administrator with another name:
+
+```powershell
+docker compose -f docker/docker-compose.yml exec web flask create-user NAME admin
+```
+
+MySQL loads the demonstration data only into an empty database. To change the password later, repeat step 2, delete the database with the command below and start again.
 
 The command `docker compose -f docker/docker-compose.yml down -v` deletes the database, and the next start builds it again from the scripts. The setup was tested on Windows with MySQL 8.4.13. All scripts ran without errors, and the 29 permission checks passed.
 
@@ -885,7 +893,8 @@ Testing and use of the system showed the following limits:
 - **Team isolation:** MySQL has no row-level security, so the application restricts a manager to one team.
 - **Corrections:** A penalty cannot be withdrawn on the website, and a finalized race cannot be reopened. A league with appeals would need both.
 - **Audit log:** Changes to seasons, tracks, teams, drivers and races are not recorded.
-- **Reports:** The daily, monthly and annual expenses and the teammate comparison exist as views but have no page on the website.
+- **Reports:** The teammate comparison exists as a view but has no page on the website.
+- **Lists:** The search boxes above tables and the column sorting run in the browser, not in SQL. A much longer list would need to be searched and paged by the database.
 - **Connection:** The website uses HTTP and is meant for one computer. HTTPS and secure cookies are needed before it is used on a network.
 - **Evaluation:** The pain points of the users come from the requirements and the tested workflows. No stewards or administrators of a real league were interviewed.
 
@@ -955,3 +964,183 @@ The schedule depends on several handovers between members:
 4. Oracle Corporation. *MySQL 8.4 Reference Manual*. <https://dev.mysql.com/doc/refman/8.4/en/>.
 5. Niels Provos and David Mazières. A future-adaptable password scheme. *Proceedings of the USENIX Annual Technical Conference*, 1999.
 6. Abraham Silberschatz, Henry F. Korth, and S. Sudarshan. *Database System Concepts*. McGraw-Hill, 7 edition, 2019.
+7. Group 7. Peer review for proposal. GitHub issue #2, RLMS project repository. <https://github.com/tamhuylelht-coder/VinUni-database-project-maxVinStappen/issues/2>.
+
+<div class="appendix" style="break-before: page">
+
+## Appendix A: SQL DDL
+
+### A.1 Schema
+
+The database and its 14 tables, from `db/01_schema.sql`, shown in MySQL Workbench 8.0. The line numbers are those of the file.
+
+![MySQL Workbench: rlms, lines 1 to 5](../report/figures/workbench/schema/rlms.png)
+
+<div class="wb-columns">
+
+![MySQL Workbench: season, lines 7 to 22](../report/figures/workbench/schema/season.png)
+
+![MySQL Workbench: track, lines 24 to 36](../report/figures/workbench/schema/track.png)
+
+![MySQL Workbench: team, lines 38 to 47](../report/figures/workbench/schema/team.png)
+
+![MySQL Workbench: driver, lines 49 to 59](../report/figures/workbench/schema/driver.png)
+
+![MySQL Workbench: points_scheme, lines 61 to 69](../report/figures/workbench/schema/points_scheme.png)
+
+![MySQL Workbench: race, lines 71 to 93](../report/figures/workbench/schema/race.png)
+
+![MySQL Workbench: contract, lines 95 to 116](../report/figures/workbench/schema/contract.png)
+
+![MySQL Workbench: race_result, lines 118 to 157](../report/figures/workbench/schema/race_result.png)
+
+![MySQL Workbench: lap, lines 159 to 176](../report/figures/workbench/schema/lap.png)
+
+![MySQL Workbench: app_user, lines 178 to 198](../report/figures/workbench/schema/app_user.png)
+
+![MySQL Workbench: audit_log, lines 200 to 217](../report/figures/workbench/schema/audit_log.png)
+
+![MySQL Workbench: penalty, lines 219 to 245](../report/figures/workbench/schema/penalty.png)
+
+![MySQL Workbench: driver_ban, lines 247 to 266](../report/figures/workbench/schema/driver_ban.png)
+
+![MySQL Workbench: expense, lines 268 to 288](../report/figures/workbench/schema/expense.png)
+
+</div>
+
+### A.2 Views
+
+The 11 views of `db/03_views.sql`, shown in MySQL Workbench 8.0.
+
+<div class="wb-columns">
+
+![MySQL Workbench: v_race_classification, lines 1 to 45](../report/figures/workbench/views/v_race_classification.png)
+
+![MySQL Workbench: v_driver_standings, lines 47 to 68](../report/figures/workbench/views/v_driver_standings.png)
+
+![MySQL Workbench: v_cost_cap_status, lines 70 to 98](../report/figures/workbench/views/v_cost_cap_status.png)
+
+![MySQL Workbench: v_constructor_standings, lines 100 to 126](../report/figures/workbench/views/v_constructor_standings.png)
+
+![MySQL Workbench: v_driver_active_points, lines 128 to 149](../report/figures/workbench/views/v_driver_active_points.png)
+
+![MySQL Workbench: v_team_daily_expense, lines 151 to 157](../report/figures/workbench/views/v_team_daily_expense.png)
+
+![MySQL Workbench: v_team_monthly_expense, lines 159 to 168](../report/figures/workbench/views/v_team_monthly_expense.png)
+
+![MySQL Workbench: v_team_annual_expense, lines 170 to 177](../report/figures/workbench/views/v_team_annual_expense.png)
+
+![MySQL Workbench: v_fastest_laps, lines 179 to 191](../report/figures/workbench/views/v_fastest_laps.png)
+
+![MySQL Workbench: v_avg_pit_stop_by_team, lines 193 to 205](../report/figures/workbench/views/v_avg_pit_stop_by_team.png)
+
+![MySQL Workbench: v_teammate_comparison, lines 207 to 224](../report/figures/workbench/views/v_teammate_comparison.png)
+
+</div>
+
+### A.3 Stored Procedures
+
+The 3 procedures of `db/04_routines.sql`, shown in MySQL Workbench 8.0.
+
+![MySQL Workbench: sp_schedule_race, lines 1 to 33](../report/figures/workbench/procedures/sp_schedule_race.png)
+
+![MySQL Workbench: sp_record_penalty, lines 35 to 80](../report/figures/workbench/procedures/sp_record_penalty.png)
+
+![MySQL Workbench: sp_finalize_race, lines 82 to 112](../report/figures/workbench/procedures/sp_finalize_race.png)
+
+</div>
+
+<div class="appendix" style="break-before: page">
+
+## Appendix B: Tests and Results
+
+All results are from January 1, 2027, with MySQL 8.4 in Docker. No check failed. The commands are in `docs/test_results.md`.
+
+### B.1 League Rules
+
+The functions are in `db/tests/test_rules.py`. `db/tests/conftest.py` starts a temporary MySQL server and `db/tests/fixture.sql` holds the test data. `python -m pytest db/tests` gives 30 passed, because some functions run with several values.
+
+| Test Function | Purpose | Expected | Result |
+| --- | --- | --- | --- |
+| <code>test_<wbr>t1_<wbr>overlapping_<wbr>contract_<wbr>is_<wbr>rejected</code> | A driver cannot hold two contracts at the same time | rejected | pass |
+| <code>test_<wbr>t2_<wbr>third_<wbr>race_<wbr>driver_<wbr>is_<wbr>rejected</code> | A team has at most two race drivers | rejected | pass |
+| <code>test_<wbr>t3_<wbr>reserve_<wbr>driver_<wbr>in_<wbr>full_<wbr>team_<wbr>is_<wbr>accepted</code> | Reserve drivers do not count toward the two seats | accepted | pass |
+| <code>test_<wbr>t4_<wbr>repeated_<wbr>round_<wbr>track_<wbr>or_<wbr>date_<wbr>is_<wbr>rejected</code> | A season cannot repeat a round, track or date | rejected | pass |
+| <code>test_<wbr>t5_<wbr>twelve_<wbr>points_<wbr>bans_<wbr>next_<wbr>race</code> | Reaching 12 penalty points creates a ban | ban for the next race | pass |
+| <code>test_<wbr>t6_<wbr>result_<wbr>for_<wbr>banned_<wbr>driver_<wbr>is_<wbr>rejected</code> | A banned driver cannot take part in the race | rejected | pass |
+| <code>test_<wbr>t7_<wbr>finalizing_<wbr>scheduled_<wbr>race_<wbr>is_<wbr>rejected</code> | Only a completed race can be finalized | rejected | pass |
+| <code>test_<wbr>t8_<wbr>time_<wbr>penalty_<wbr>changes_<wbr>finishing_<wbr>order</code> | Time penalties are applied before positions are set | order follows the adjusted time | pass |
+| <code>test_<wbr>t9_<wbr>finalized_<wbr>result_<wbr>or_<wbr>penalty_<wbr>cannot_<wbr>change</code> | A finalized race is locked | rejected | pass |
+| <code>test_<wbr>t10_<wbr>standings_<wbr>count_<wbr>only_<wbr>finalized_<wbr>races</code> | Provisional results give no championship points | only finalized races count | pass |
+| <code>test_<wbr>t11_<wbr>cost_<wbr>cap_<wbr>deduction</code> | The deduction follows the size of the overspend | 0, 10 and 25 points | pass |
+| <code>test_<wbr>t12_<wbr>expense_<wbr>changes_<wbr>are_<wbr>audited</code> | Every change to an expense is logged | three audit rows | pass |
+| <code>test_<wbr>t13_<wbr>audit_<wbr>log_<wbr>cannot_<wbr>change</code> | The audit history cannot be rewritten | rejected | pass |
+| <code>test_<wbr>t14_<wbr>served_<wbr>ban_<wbr>clears_<wbr>points</code> | A served ban resets the active points | ban served, points cleared | pass |
+| <code>test_<wbr>t15_<wbr>points_<wbr>expire_<wbr>after_<wbr>12_<wbr>months</code> | Old penalty points no longer count | only points of 12 months count | pass |
+| <code>test_<wbr>t16_<wbr>disqualified_<wbr>and_<wbr>unfinished_<wbr>drivers_<wbr>get_<wbr>no_<wbr>position</code> | Only classified drivers are ranked | no position | pass |
+| <code>test_<wbr>t17_<wbr>marketing_<wbr>and_<wbr>salaries_<wbr>are_<wbr>outside_<wbr>the_<wbr>cap</code> | Excluded categories do not use up the cap | not counted | pass |
+| <code>test_<wbr>t18_<wbr>constructor_<wbr>standings_<wbr>subtract_<wbr>the_<wbr>deduction</code> | The deduction reaches the team standings | 10 points subtracted | pass |
+| <code>test_<wbr>t19_<wbr>other_<wbr>changes_<wbr>are_<wbr>audited</code> | Changes to results, penalties, contracts and users are logged | three audit rows each | pass |
+
+### B.2 Web and Permissions
+
+The functions are in `tests/tam/`. They need the running website with the demo data. `python -m pytest tests/tam` gives 89 passed. Run it separately from `db/tests`.
+
+#### test_login.py
+
+| Test Function | Purpose | Passed |
+| --- | --- | --- |
+| <code>test_<wbr>wrong_<wbr>password_<wbr>is_<wbr>refused</code> | A wrong password or unknown user gets the same message and no access | 5 |
+| <code>test_<wbr>correct_<wbr>password_<wbr>opens_<wbr>role_<wbr>page</code> | Each role lands on its own first page | 4 |
+
+#### test_role_access.py
+
+| Test Function | Purpose | Passed |
+| --- | --- | --- |
+| <code>test_<wbr>role_<wbr>is_<wbr>refused_<wbr>on_<wbr>other_<wbr>role_<wbr>pages</code> | Only the owning role can open a private page | 44 |
+| <code>test_<wbr>visitor_<wbr>is_<wbr>refused_<wbr>on_<wbr>private_<wbr>pages</code> | Private pages require a sign-in | 11 |
+
+#### test_manager_isolation.py
+
+| Test Function | Purpose | Passed |
+| --- | --- | --- |
+| <code>test_<wbr>manager_<wbr>cannot_<wbr>see_<wbr>another_<wbr>team</code> | Changing a team ID in the address shows no other team | 3 |
+| <code>test_<wbr>manager_<wbr>cannot_<wbr>open_<wbr>records_<wbr>by_<wbr>id</code> | A manager cannot open administration records | 3 |
+
+#### test_csrf.py
+
+| Test Function | Purpose | Passed |
+| --- | --- | --- |
+| <code>test_<wbr>form_<wbr>without_<wbr>csrf_<wbr>token_<wbr>is_<wbr>refused</code> | Forms cannot be sent without a token | 4 |
+| <code>test_<wbr>form_<wbr>with_<wbr>wrong_<wbr>csrf_<wbr>token_<wbr>is_<wbr>refused</code> | A false token is not accepted | 1 |
+| <code>test_<wbr>login_<wbr>without_<wbr>csrf_<wbr>token_<wbr>is_<wbr>refused</code> | The login form is protected too | 1 |
+
+#### test_workspace.py
+
+| Test Function | Purpose | Passed |
+| --- | --- | --- |
+| <code>test_<wbr>retired_<wbr>driver_<wbr>is_<wbr>listed_<wbr>after_<wbr>the_<wbr>winner</code> | Drivers without a position are listed last | 1 |
+| <code>test_<wbr>race_<wbr>control_<wbr>links_<wbr>to_<wbr>open_<wbr>rounds</code> | A steward reaches the open race from the first page | 1 |
+| <code>test_<wbr>entry_<wbr>list_<wbr>selects_<wbr>the_<wbr>team_<wbr>of_<wbr>the_<wbr>driver</code> | The team is filled in and no salary is shown | 1 |
+| <code>test_<wbr>wrong_<wbr>race_<wbr>time_<wbr>is_<wbr>refused_<wbr>and_<wbr>kept</code> | A badly written time is refused and stays in the form | 3 |
+| <code>test_<wbr>rejected_<wbr>contract_<wbr>keeps_<wbr>the_<wbr>form</code> | A rejected contract shows the reason and keeps its values | 1 |
+| <code>test_<wbr>duplicate_<wbr>name_<wbr>is_<wbr>explained</code> | A repeated team name gets a clear message | 1 |
+| <code>test_<wbr>used_<wbr>driver_<wbr>cannot_<wbr>be_<wbr>deleted</code> | A driver with linked records is kept | 1 |
+| <code>test_<wbr>return_<wbr>address_<wbr>stays_<wbr>inside_<wbr>administration</code> | The return address cannot redirect to another site | 4 |
+
+### B.3 Other Check Scripts
+
+| Script | Purpose | Result |
+| --- | --- | --- |
+| `tests/nhan/check_roles.py` | Each MySQL account can do only what it is granted | 29 passed |
+| `tests/duc/check_web.py` | The full workflow works in a browser | 10 groups passed |
+| `tests/duc/check_responsive.py` | Pages fit screens from 320 to 1440 px | 22 passed |
+| `tests/duc/check_sql.py` | A second, independent check of the league rules | 45 passed |
+| `tests/khanh/check_web.py` | The live demo runs through the website | 24 passed |
+| `tests/khanh/check_seed.py` | The demo data matches its expected values | 0 failing |
+| `tests/khanh/check_audit.py` | Changes are recorded in the audit log | 0 failing |
+| `tests/khanh/check_reset.py` | The demo data can be restored | 0 failing |
+| `tests/khanh/check_big.py` | The large test dataset is complete | 0 failing |
+| `tests/khanh/check_tuning.py` | The tuned queries use their indexes | 0 failing |
+
+</div>

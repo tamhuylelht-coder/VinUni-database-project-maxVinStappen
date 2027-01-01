@@ -13,6 +13,9 @@
 <p class="note">Marketing and driver salaries are excluded.</p></section>
 </div>
 {{ grid('Expenses',[('expense_date','Date'),('category','Category'),('description','Description'),('amount','Amount')],expenses) }}
+{{ grid('Annual spending (all categories)',[('expense_year','Year'),('amount','Total')],annual) }}
+{{ grid('Monthly spending (all categories)',[('expense_month','Month'),('amount','Total'),('running','Year to date')],monthly) }}
+{{ grid('Daily spending (all categories)',[('expense_date','Date'),('amount','Total')],daily) }}
 {{ grid('Contracts (all seasons)',[('driver_name','Driver'),('role','Role'),('start_date','From'),('end_date','Until'),('salary','Salary')],contracts) }}
 {{ grid('Laps and pit stops',[('round_no','Round'),('track_name','Circuit'),('driver_name','Driver'),('lap_no','Lap'),('lap_time_ms','Lap time'),('pit_duration_ms','Pit stop')],laps) }}
 {% endblock %}
