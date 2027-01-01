@@ -32,13 +32,13 @@ typography:
     letterSpacing: "-0.025em"
   headline:
     fontFamily: "Exo, sans-serif"
-    fontSize: "2.625rem"
+    fontSize: "2.25rem"
     fontWeight: 850
     lineHeight: 1.05
     letterSpacing: "-0.025em"
   title:
     fontFamily: "Exo, sans-serif"
-    fontSize: "1.5rem"
+    fontSize: "1.25rem"
     fontWeight: 850
     lineHeight: 1.2
     letterSpacing: "-0.025em"
@@ -64,14 +64,14 @@ typography:
     lineHeight: 1.5
     letterSpacing: "0.065em"
 rounded:
-  radius: "14px"
+  radius: "12px"
   control: "7px"
   tag: "5px"
   bar: "2px"
 spacing:
   actions: "12px"
-  fields: "20px"
-  panel: "24px"
+  fields: "12px"
+  panel: "20px"
   mobile: "16px"
 components:
   button-primary:
@@ -79,31 +79,31 @@ components:
     textColor: "#ffffff"
     typography: "{typography.button}"
     rounded: "{rounded.control}"
-    padding: "9px 18px"
+    padding: "7px 16px"
   button-secondary:
     backgroundColor: "{colors.raised}"
     textColor: "{colors.text}"
     typography: "{typography.button}"
     rounded: "{rounded.control}"
-    padding: "9px 18px"
+    padding: "7px 16px"
   button-danger:
     backgroundColor: "#a81730"
     textColor: "#ffffff"
     typography: "{typography.button}"
     rounded: "{rounded.control}"
-    padding: "9px 18px"
+    padding: "7px 16px"
   field:
     backgroundColor: "{colors.field}"
     textColor: "{colors.text}"
     rounded: "{rounded.control}"
   tabs:
     textColor: "{colors.muted}"
-    padding: "10px 12px"
+    padding: "8px 12px"
   tag:
     backgroundColor: "#29334e"
     textColor: "#ccdaff"
     rounded: "{rounded.tag}"
-    padding: "4px 9px"
+    padding: "2px 8px"
   panel:
     backgroundColor: "{colors.surface}"
     rounded: "{rounded.radius}"
@@ -121,9 +121,9 @@ components:
 Name: Racing League Management System
 Colors: primary: red #ff3347; secondary: focus #6de4ff; neutral: bg #0e0f15; primary: action #d51831; secondary: team-0 #86dc72; secondary: team-1 #30dcc3; secondary: team-2 #bec7dc (+14 more in the sidecar)
 Fonts: Exo (display, headline, title); Inter (body, label, button, column)
-Type sizes: display 3.5rem, headline 2.625rem, title 1.5rem, body 1rem, label 0.9375rem, button 0.9375rem, column 0.75rem
-Spacing: actions 12px, fields 20px, panel 24px, mobile 16px
-Radius: radius 14px, control 7px, tag 5px, bar 2px
+Type sizes: display 3.5rem, headline 2.25rem, title 1.25rem, body 1rem, label 0.9375rem, button 0.9375rem, column 0.75rem
+Spacing: actions 12px, fields 12px, panel 20px, mobile 16px
+Radius: radius 12px, control 7px, tag 5px, bar 2px
 North Star: "Race broadcast"
 Rules:
 - The Team Color Rule. Use team ID modulo 10 for both the stripe and the points bar.
@@ -137,3 +137,23 @@ Do:
 - Do keep the 3px cyan outline visible inside scrolling tables.
 Components (15): Navigation and tabs, Buttons, Fields, Status tags, Timing panels, Constructor points, Primary action, Secondary action, Finalization, Search, Race workspace, Race status, Timing panel, Driver identification, Constructor score
 Full: .impeccable/design-full.md (read a section when you need its detail)
+
+## Workspaces and record pages
+
+Full list of pain points and features: [PRODUCT.md](PRODUCT.md).
+
+- **Workbench:** a list of drivers on the left and the form for the chosen driver on the right. On phones the form comes first.
+- **Steps:** numbered tabs for one race. Each step shows its progress as text.
+- **Entry row:** position, team stripe, driver, team, then one value or status tag. The whole row is the link.
+- **Facts:** label above value, in a grid at the top of a record page.
+- **Record navigation:** record types and one search box, in the same place on every administration page.
+- **Density:** controls are 40px and table rows 42px with a mouse, 44px and 46px on touch screens and below 992px. Panels have 20px padding and 16px between them, 16px and 12px on phones.
+- **Rhythm:** 4px from a heading to its note, 12px to the content, 16px to the next group.
+- **Emphasis:** only exceptions get a colored tag. A finished result is plain text. The selected row has a lighter fill and a full outline.
+- **Columns:** text left, short numbers centered, money, points and the row action right.
+- **Empty section:** one line of text. No table header and no search.
+- Do show a search box only from 10 rows. The standings always keep theirs, because it highlights a team in the chart.
+- Do link every driver, team, season and track name to its record. Don't show ID numbers.
+- Do write race times as `1:12:58.489`.
+- Do put Delete on the record itself. Don't repeat it in table rows.
+- Do keep the values of a rejected form.

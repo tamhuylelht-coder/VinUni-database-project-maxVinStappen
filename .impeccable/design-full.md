@@ -32,13 +32,13 @@ typography:
     letterSpacing: "-0.025em"
   headline:
     fontFamily: "Exo, sans-serif"
-    fontSize: "2.625rem"
+    fontSize: "2.25rem"
     fontWeight: 850
     lineHeight: 1.05
     letterSpacing: "-0.025em"
   title:
     fontFamily: "Exo, sans-serif"
-    fontSize: "1.5rem"
+    fontSize: "1.25rem"
     fontWeight: 850
     lineHeight: 1.2
     letterSpacing: "-0.025em"
@@ -64,14 +64,14 @@ typography:
     lineHeight: 1.5
     letterSpacing: "0.065em"
 rounded:
-  radius: "14px"
+  radius: "12px"
   control: "7px"
   tag: "5px"
   bar: "2px"
 spacing:
   actions: "12px"
-  fields: "20px"
-  panel: "24px"
+  fields: "12px"
+  panel: "20px"
   mobile: "16px"
 components:
   button-primary:
@@ -79,31 +79,31 @@ components:
     textColor: "#ffffff"
     typography: "{typography.button}"
     rounded: "{rounded.control}"
-    padding: "9px 18px"
+    padding: "7px 16px"
   button-secondary:
     backgroundColor: "{colors.raised}"
     textColor: "{colors.text}"
     typography: "{typography.button}"
     rounded: "{rounded.control}"
-    padding: "9px 18px"
+    padding: "7px 16px"
   button-danger:
     backgroundColor: "#a81730"
     textColor: "#ffffff"
     typography: "{typography.button}"
     rounded: "{rounded.control}"
-    padding: "9px 18px"
+    padding: "7px 16px"
   field:
     backgroundColor: "{colors.field}"
     textColor: "{colors.text}"
     rounded: "{rounded.control}"
   tabs:
     textColor: "{colors.muted}"
-    padding: "10px 12px"
+    padding: "8px 12px"
   tag:
     backgroundColor: "#29334e"
     textColor: "#ccdaff"
     rounded: "{rounded.tag}"
-    padding: "4px 9px"
+    padding: "2px 8px"
   panel:
     backgroundColor: "{colors.surface}"
     rounded: "{rounded.radius}"
@@ -123,7 +123,7 @@ components:
 
 Read the standings like a timing board. Start with the position, follow the driver and team across the row, then compare totals down the right edge. The same team colors connect that row to the constructor chart.
 
-The championship header pairs a two-line title with a 2D side view of the Mercedes W15. A red gradient behind the car separates its black and silver bodywork from the page. Working pages keep the slanted heading and put filters or actions alongside it.
+The championship header pairs a two-line title with a 2D side view of a generic racing car without team, brand or sponsor marks. A red gradient behind the car separates its white and red bodywork from the page. Working pages keep the slanted heading and put filters or actions alongside it.
 
 **Key Characteristics**
 
@@ -151,11 +151,11 @@ Load local Exo 2 italic under the family name Exo for headings, ranks and summar
 
 ## Layout
 
-Center content at 88% width up to 1320px. The driver table and timing charts share a 1.43fr / 1fr grid with a 24px gutter. The constructor table spans both columns. Paired work panels split evenly. Form columns fit as many 240px fields as space permits.
+Center content at 88% width up to 1320px. The driver table and timing charts share a 1.43fr / 1fr grid with a 16px gutter. The constructor table spans both columns. Paired work panels split evenly. Form columns fit as many 240px fields as space permits.
 
 | Maximum width | Change |
 | --- | --- |
-| 1240px | Widen content to 92%, reduce the standings gutter to 18px and use 1.35fr / 1fr. |
+| 1240px | Widen content to 92%, use 1.35fr / 1fr. |
 | 991px | Collapse navigation and stack panels. Show drivers, constructor points, constructors and pit times in that order. |
 | 740px | Use 16px page margins, full-width search and one form column. Place the car below the season controls and cap it at 470px. Fold wide records into labeled rows and keep calendar actions next to the race. |
 | 380px | Reduce the championship title to 2rem and underline the active driver sort. |
@@ -174,7 +174,7 @@ Panel corners are the roundest. Controls, tags and bar ends use progressively ti
 
 - **Navigation and tabs** use muted links with a white current label and red underline. Mark the current destination with `aria-current` and the selected filter with `aria-pressed`.
 - **Buttons** use red for primary submissions, deeper red for finalization and graphite for secondary actions. Hover changes the fill and edge. A press moves the button down 1px. Disabled buttons use 60% opacity and pending submissions show a wait cursor.
-- **Fields** use visible labels or an accessible name for compact controls. Keep fields and buttons at least 44px tall. Lighten the field edge on hover and show a cyan outline on focus. Show submission feedback in an alert above the heading.
+- **Fields** use visible labels or an accessible name for compact controls. Keep fields and buttons 40px tall with a mouse and at least 44px on touch screens and below 992px. Lighten the field edge on hover and show a cyan outline on focus. Show submission feedback in an alert above the heading.
 - **Status tags** pair text with blue by default, amber for completed races, green for finalized races and rose for disqualification. Keep these distinctions when records fold on mobile.
 - **Timing panels** pair a heading with search. Sort the full filtered result before showing pages of 25 records. Keep the active column direction available through `aria-sort`. Distinguish an empty season from a search with no matches.
 - **Constructor points** show the team and score above each horizontal bar. Hovering a row or narrowing a focused search to one record highlights the matching team and dims other bars. Pit times include the unit in each value.

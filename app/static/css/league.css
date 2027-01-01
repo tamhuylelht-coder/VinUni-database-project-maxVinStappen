@@ -25,7 +25,9 @@
 	--red: #ff3347;
 	--action: #d51831;
 	--focus: #6de4ff;
-	--radius: 14px;
+	--radius: 12px;
+	--control: 40px;
+	--row: 42px;
 	--ease: 180ms cubic-bezier(.16,1,.3,1);
 	--display: Exo, sans-serif;
 	--team-0: #86dc72;
@@ -59,19 +61,19 @@ a:hover {color: var(--focus)}
 .skip {position: fixed; top: -10rem; left: 1rem; padding: 12px; background: var(--surface); z-index: 5}
 .skip:focus {top: 1rem}
 .wrap {width: min(88%, 1320px); margin-inline: auto}
-main {min-height: calc(100vh - 168px)}
-footer {display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; border-top: 1px solid var(--line); color: var(--muted); font-size: .8125rem; padding: 24px 0 32px}
-.content {padding-bottom: 32px}
+main {min-height: calc(100vh - 128px)}
+footer {display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; border-top: 1px solid var(--line); color: var(--muted); font-size: .8125rem; padding: 16px 0 24px}
+.content {padding-bottom: 24px}
 .content > :last-child {margin-bottom: 0}
-.alert {margin: 16px 0; overflow-wrap: anywhere}
+.alert {margin: 12px 0 0; padding: 10px 16px; overflow-wrap: anywhere}
 
 /* League bar */
 .navbar {padding: 0; background: #16171f; border-bottom: 1px solid var(--line)}
-.navbar .wrap {display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; min-height: 78px}
-.navbar-brand {display: inline-flex; align-items: center; gap: 8px; font: italic 950 2rem/1 var(--display); letter-spacing: -.03em; margin-right: 56px}
-.navbar-brand svg {width: 44px; color: var(--red)}
-.navbar-nav {gap: 24px}
-.nav-link {display: flex; position: relative; align-items: center; min-height: 78px; font-size: .9375rem; font-weight: 600; color: var(--muted)}
+.navbar .wrap {display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; min-height: 64px}
+.navbar-brand {display: inline-flex; align-items: center; gap: 8px; font: italic 950 1.75rem/1 var(--display); letter-spacing: -.03em; margin-right: 40px}
+.navbar-brand svg {width: 38px; color: var(--red)}
+.navbar-nav {gap: 16px}
+.nav-link {display: flex; position: relative; align-items: center; min-height: 64px; font-size: .9375rem; font-weight: 600; color: var(--muted)}
 .nav-link[aria-current],.nav-link:hover {color: white}
 .nav-link::after,.tabs a::after {
 	content: ""; position: absolute; bottom: 0; left: 8px; right: 8px; height: 3px;
@@ -86,17 +88,17 @@ footer {display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between
 /* Championship strip and working page titles */
 h1,h2,.metric,.rank {font-family: var(--display); font-style: italic; font-weight: 850; letter-spacing: -.025em; margin: 0}
 h1,h2 {text-transform: uppercase; overflow-wrap: anywhere; text-wrap: balance}
-h1 {font-size: 2.625rem; line-height: 1.05}
-h2 {font-size: 1.5rem; line-height: 1.2}
+h1 {font-size: 2.25rem; line-height: 1.05}
+h2 {font-size: 1.25rem; line-height: 1.2}
 header .wrap,.tools,.actions,.season-line,.pager {display: flex; align-items: center; flex-wrap: wrap; gap: 12px}
 header .wrap,.tools {justify-content: space-between}
 .heading {min-width: 0; max-width: 100%}
-.heading p,.chart > p,.note,.help {color: var(--muted); margin: 10px 0 0; font-size: .9375rem}
-.page-head .wrap {padding: 38px 0 30px; gap: 20px}
+.heading p,.chart > p,.note,.help {color: var(--muted); margin: 4px 0 0; font-size: .875rem}
+.page-head .wrap {padding: 24px 0 16px; gap: 12px 20px}
 .championship {
 	background: radial-gradient(ellipse 54% 130% at 88% 70%,#9e152a 0%,#601323 44%,transparent 91%),
 		linear-gradient(107deg,#191b25,#191922 53%,#3c1420);
-	margin-bottom: 32px; border-bottom: 1px solid #492632;
+	margin-bottom: 24px; border-bottom: 1px solid #492632;
 }
 .championship .wrap {position: relative; min-height: 254px; padding: 32px 0}
 .championship h1 {font-size: 3.5rem; max-width: 9.5em; font-weight: 900; line-height: .98}
@@ -110,7 +112,7 @@ header .wrap,.tools {justify-content: space-between}
 .season .form-select {font-weight: 650; font-size: .9375rem}
 .season .btn {font-size: .875rem; padding-inline: 13px}
 .season .btn,.season .form-select {background-color: #23242f; border-color: #545663}
-.standings,.split {display: grid; align-items: start; grid-template-columns: 1.43fr 1fr; gap: 24px}
+.standings,.split {display: grid; align-items: start; grid-template-columns: 1.43fr 1fr; gap: 16px}
 .standings > div:first-child {display: contents}
 .standings > div:last-child {grid-area: 1 / 2}
 .standings .drivers {grid-area: 1 / 1}
@@ -118,18 +120,21 @@ header .wrap,.tools {justify-content: space-between}
 .standings {row-gap: 0}
 .standings > div,.split > * {min-width: 0}
 .split {grid-template-columns: 1fr 1fr; align-items: stretch}
-.panel {border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line); margin-bottom: 24px; padding: 24px}
-.tools {margin-bottom: 18px}
-.grid {padding-bottom: 10px}
+.panel {border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line); margin-bottom: 16px; padding: 20px}
+.panel:has(> .tools) {padding-top: 16px}
+.tools {min-height: var(--control); margin-bottom: 12px}
+.grid {padding-bottom: 8px}
 .tools h2 {min-width: 0}
-.empty {margin: 0; padding: 32px 8px; color: var(--muted); text-align: center}
-.stack {display: grid; gap: 20px}
+.empty {margin: 0; padding: 4px 0 12px; color: var(--muted); font-size: .9375rem}
+.grid .empty {padding-top: 12px}
+.tools + .empty {padding-top: 0}
+.stack {display: grid; gap: 16px}
 .login {max-width: 440px}
-.metric {font-size: 2.5rem; margin: 16px 0 4px; overflow-wrap: anywhere}
+.metric {font-size: 2.5rem; margin: 12px 0 4px; overflow-wrap: anywhere}
 .metric + p {color: var(--muted)}
-.tabs,.switches {display: flex; align-items: center; gap: 8px; flex-wrap: wrap; border-bottom: 1px solid var(--line); margin-bottom: 20px}
+.tabs,.switches {display: flex; align-items: center; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--line); margin-bottom: 16px}
 .actions .tabs {margin-bottom: 0}
-.tabs a,.switches button {position: relative; padding: 10px 12px; text-decoration: none; background: none; border: none; font-weight: 600; color: var(--muted); min-height: 44px}
+.tabs a,.switches button {position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; text-decoration: none; background: none; border: none; font-size: .9375rem; font-weight: 600; color: var(--muted); min-height: var(--control)}
 .tabs a:hover,.tabs a[aria-current],.switches button:hover,.switches button[aria-pressed=true] {color: white; background: var(--raised)}
 .switches button[aria-pressed=true] {box-shadow: inset 0 -3px var(--red)}
 
@@ -139,23 +144,23 @@ header .wrap,.tools {justify-content: space-between}
 .table-responsive :is(a,button:not(.sort),summary):focus-visible {outline-offset: -2px}
 .table details {position: relative}
 .table {--bs-table-bg: transparent; --bs-table-color: var(--text); margin: 0; font-size: .9375rem; white-space: nowrap}
-.table th,.table td {padding: 13px 12px; border-color: var(--line)}
-.table th {color: var(--muted); font-size: .75rem; letter-spacing: .065em; text-transform: uppercase; padding-block: 0; background: var(--field)}
+.table th,.table td {height: var(--row); padding: 6px 12px; border-color: var(--line)}
+.table th {color: var(--muted); font-size: .75rem; letter-spacing: .065em; text-transform: uppercase; padding-block: 0; background: var(--field); vertical-align: middle}
 .table th:first-child {border-radius: 6px 0 0 6px}
 .table th:last-child {border-radius: 0 6px 6px 0}
 .table th:has(.sort) {padding: 0}
 .table tbody tr:last-child td {border: 0}
 .table tr {transition: background-color var(--ease)}
 .table tbody tr:is(:hover,:focus-within),.table tr.match {background: var(--raised)}
-.sort {border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; padding: 0 12px; min-height: 44px; width: 100%; text-align: inherit}
+.sort {border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; padding: 0 12px; min-height: var(--control); width: 100%; text-align: inherit}
 .sort:focus-visible {outline-offset: -3px}
 .sort .icon {width: 15px; margin-left: 3px; vertical-align: -5px}
 .sort .icon:last-child,[aria-sort] .sort .icon:first-child {display: none}
 [aria-sort] .sort .icon:last-child {display: inline}
 [aria-sort=ascending] .sort .icon:last-child {transform: rotate(180deg)}
 .sort:hover,[aria-sort] .sort {color: white}
-.c-standing,.c-position,.c-wins,.c-points_deduction,.c-round_no {text-align: center}
-.c-total_points,.c-points,.c-amount,.c-cost_cap_amount,.c-spent,.c-salary {text-align: right}
+.c-standing,.c-position,.c-wins,.c-points_deduction,.c-round_no,.c-final_pos,.c-lap_no,.c-grid_pos,.c-laps_completed,.c-time_penalty_s,.c-penalty_points {text-align: center}
+.c-total_points,.c-points,.c-amount,.c-cost_cap_amount,.c-spent,.c-salary,.c-go {text-align: right}
 .c-standing {width: 12%}
 .c-wins,.c-total_points {width: 20%}
 .rank {font-size: 1.25rem}
@@ -173,28 +178,78 @@ header .wrap,.tools {justify-content: space-between}
 .team-7 {--team: var(--team-7)}
 .team-8 {--team: var(--team-8)}
 .team-9 {--team: var(--team-9)}
-.drivers td {padding-block: 10px}
+.drivers td {padding-block: 8px}
 td.c-description {white-space: normal; min-width: 12rem; max-width: 32rem; overflow-wrap: anywhere}
-.open {display: inline-flex; align-items: center; min-height: 44px; gap: 8px; text-decoration: none}
-.race td,.admin td {padding-block: 7px}
-.admin td .actions {flex-wrap: nowrap; gap: 16px}
-.admin td a,.link-danger,summary {display: inline-flex; align-items: center; min-height: 44px}
-summary {display: list-item; padding-block: 10px; color: var(--muted)}
+.open {display: inline-flex; align-items: center; min-height: var(--control); gap: 8px; text-decoration: none}
+.table td:has(> a) {padding-block: 0}
+.table td > a {display: inline-flex; align-items: center; min-height: var(--control); text-decoration-color: var(--edge)}
+.table td > .open {min-height: var(--control)}
+summary {display: list-item; padding-block: 8px; color: var(--muted)}
 pre {white-space: pre-wrap; overflow-wrap: anywhere; max-width: 320px; min-width: 200px; color: var(--text)}
-.pager {justify-content: flex-end; margin-top: 10px; color: var(--muted); font-size: .875rem}
-.tag {display: inline-block; border-radius: 5px; padding: 4px 9px; font-size: .8125rem; font-weight: 650; color: #ccdaff; background: #29334e}
-.finalized,.finished,.within_cap,.INSERT {background: #113a33; color: #86ebcd}
+.pager {justify-content: flex-end; margin: 8px 0; color: var(--muted); font-size: .875rem}
+.tag {display: inline-block; border-radius: 5px; padding: 2px 8px; font-size: .8125rem; font-weight: 650; color: #ccdaff; background: #29334e}
+.finalized,.within_cap,.INSERT {background: #113a33; color: #86ebcd}
 .material,.dsq,.DELETE {background: #52202c; color: #ffb9be}
 .minor,.completed,.dnf,.UPDATE {background: #49351e; color: #ffcf81}
-.plot {position: relative; height: 260px; margin-top: 20px}
+.tag.finished {padding: 0; background: none; color: var(--muted); font-weight: 450}
+.plot {position: relative; height: 260px; margin-top: 16px}
 .values {margin-top: 6px; font-size: .875rem}
 .values dl {display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-bottom: 0}
 .values dd {text-align: right; margin: 0}
 .chart {padding-bottom: 12px}
 
+/* Race workspace and record pages */
+.workbench {display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.1fr); gap: 16px; align-items: start}
+.workbench > form {position: sticky; top: 16px; scroll-margin-top: 16px}
+.steps .rank {color: var(--red); font-size: 1.125rem}
+.steps small {color: var(--muted); font-weight: 500}
+.entries {list-style: none; margin: 12px -8px -8px; padding: 0}
+.entries li + li {border-top: 1px solid var(--line)}
+.entries a:not(.open,.btn),.entries li.banned,.tasks li {display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: var(--control); padding: 4px 8px; text-decoration: none}
+.entries a:not(.open,.btn):hover {color: white; background: var(--raised)}
+.entries a:not(.open,.btn) {border-radius: 6px}
+.entries [aria-current] {background: var(--raised); box-shadow: inset 0 0 0 1px var(--edge)}
+.workbench .competitor {font-size: .9375rem}
+.workbench .competitor > span {display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px}
+.entries .banned {color: var(--muted)}
+.entries .rank {display: inline-block; min-width: 1.6em}
+.entry-note {display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 4px 10px; text-align: right; color: var(--muted); font-size: .875rem; font-weight: 450}
+.tasks li {min-height: 56px; flex-wrap: wrap; gap: 4px 16px}
+.tasks li > :first-child {flex: 1 1 260px; min-width: 0}
+.tasks small {display: block; color: var(--muted)}
+.tasks small .tag {margin-right: 8px}
+.tasks .open {flex: none}
+.facts {display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,220px),1fr)); gap: 12px 20px; margin: 0}
+.facts dt {color: var(--muted); font-size: .8125rem; font-weight: 500}
+.facts dd {margin: 0; font-weight: 650; overflow-wrap: anywhere}
+.facts.rows {display: block; margin: 8px 0 -8px}
+.facts.rows div {display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: var(--control); padding: 4px 0; border-bottom: 1px solid var(--line)}
+.facts.rows div:last-child {border: 0}
+.facts.rows dt {color: var(--text); font-size: .9375rem; font-weight: 600}
+.facts.rows dd {margin: 0; text-align: right; font-weight: 500; color: var(--muted)}
+.next {margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line)}
+h2 + .empty {padding: 4px 0 0}
+.record-nav {display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 16px; margin-bottom: 16px; border-bottom: 1px solid var(--line)}
+.record-nav .tabs {flex: 1 1 auto; align-self: end; margin: 0; border: 0}
+.record-nav form {padding-bottom: 6px}
+.checks {display: grid; gap: 4px; margin: 8px 0 0; padding: 0; list-style: none; font-size: .9375rem; color: #ffcf81}
+.checks li {display: flex; gap: 8px}
+.checks .icon,.changes .icon {width: 16px; height: 1.5em}
+.checks .done {color: var(--muted)}
+.checks .done .icon {color: #86ebcd}
+.warn {color: #ffcf81 !important}
+.changes {margin: 0; white-space: normal; min-width: 14rem; font-size: .875rem}
+.changes div {display: flex; flex-wrap: wrap; gap: 0 8px}
+.changes .icon {margin: 0 2px; color: var(--muted); vertical-align: top}
+.changes dt {color: var(--muted); font-weight: 500}
+.changes dd {margin: 0; overflow-wrap: anywhere}
+td.c-record,td.c-drivers {white-space: normal; min-width: 11rem}
+.tag.current {background: #113a33; color: #86ebcd}
+.tag.ended {background: var(--raised); color: var(--muted)}
+
 /* Action and input states */
-.btn,.form-control,.form-select {min-height: 44px; border-radius: 7px; transition: background-color var(--ease), border-color var(--ease), transform var(--ease)}
-.btn {display: inline-flex; justify-content: center; align-items: center; gap: 8px; font-weight: 650; font-size: .9375rem; padding: 9px 18px; white-space: nowrap}
+.btn,.form-control,.form-select {min-height: var(--control); border-radius: 7px; transition: background-color var(--ease), border-color var(--ease), transform var(--ease)}
+.btn {display: inline-flex; justify-content: center; align-items: center; gap: 8px; font-weight: 650; font-size: .9375rem; padding: 7px 16px; white-space: nowrap}
 .btn-dark,.btn-danger {background: var(--action); border-color: var(--action); color: white}
 .btn-danger {background: #a81730}
 .btn-dark:hover,.btn-danger:hover {background: #b50e26; border-color: #ff5363}
@@ -202,27 +257,28 @@ pre {white-space: pre-wrap; overflow-wrap: anywhere; max-width: 320px; min-width
 .btn-outline-dark:hover,.season .btn:hover,.btn-outline-dark:disabled {color: white; background-color: #303443; border-color: var(--edge)}
 .btn:active {transform: translateY(1px)}
 .btn:disabled {opacity: .6}
-.link-danger {background: none; border: 0; color: #ff96a5 !important; font-weight: 600; padding: 0; text-decoration: underline; text-underline-offset: 4px}
-.link-danger:hover {color: white !important}
 .form-control,.form-select {color: var(--text); border-color: var(--edge); background-color: var(--field)}
 .form-control:focus,.form-select:focus {border-color: transparent; background-color: var(--field)}
 .form-control::placeholder {color: var(--muted)}
 .form-control:hover,.form-select:hover {border-color: var(--muted)}
 .actions .form-select {width: auto; max-width: 100%}
-.search {position: relative; width: min(100%,218px)}
-.search .icon {position: absolute; left: 12px; top: 12px; color: var(--muted)}
+.search {position: relative; flex: none; width: 218px; max-width: 100%}
+.search .icon {position: absolute; left: 12px; top: calc((var(--control) - 20px) / 2); color: var(--muted)}
 .search .filter {padding-left: 40px; font-size: .875rem; font-weight: 450; border-color: #565b6b}
 label {display: block; font-size: .9375rem; font-weight: 600; min-width: 0}
-label:not(.search) :is(.form-control,.form-select) {margin-top: 7px; font-weight: 450}
-.fields {display: grid; gap: 20px; grid-template-columns: repeat(auto-fit,minmax(min(100%,240px),1fr)); align-items: end; margin: 22px 0}
-.fields:first-of-type {margin-top: 16px}
-.check {display: inline-flex; margin-right: 12px; align-items: center; gap: 10px; min-height: 44px}
+label:not(.search) :is(.form-control,.form-select) {margin-top: 4px; font-weight: 450}
+.fields {display: grid; gap: 12px 16px; grid-template-columns: repeat(auto-fit,minmax(min(100%,240px),1fr)); align-items: end; margin: 12px 0 16px}
+.fields:first-of-type:not(:is(h2,p) ~ *) {margin-top: 0}
+.workbench .fields {grid-template-columns: 1fr 1fr}
+.fields .full {grid-column: 1 / -1}
+.check {display: inline-flex; margin-right: 12px; align-items: center; gap: 8px; min-height: var(--control)}
 .form-check-input {width: 20px; height: 20px; border-color: var(--muted); margin: 0}
 .form-check-input:checked {background-color: var(--action); border-color: var(--red)}
 .help {font-size: .875rem}
 .choice-note {margin: 0; color: var(--muted)}
-.lock {display: flex; flex-wrap: wrap; gap: 20px; align-items: center; justify-content: space-between}
-.lock p {margin: 6px 0 0; color: var(--muted)}
+.lock {display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: space-between}
+.lock > div {flex: 1 1 320px}
+.lock p {margin: 4px 0 0; font-size: .9375rem; color: var(--muted)}
 [aria-busy=true] button[type=submit] {cursor: wait; opacity: .65}
 
 /* Responsive workspaces */
@@ -232,11 +288,11 @@ label:not(.search) :is(.form-control,.form-select) {margin-top: 7px; font-weight
 	.car {width: 50%; right: 0}
 	.navbar-brand {margin-right: 28px}
 	.navbar-nav {gap: 12px}
-	.panel {padding-inline: 18px}
-	.standings {gap: 18px; grid-template-columns: 1.35fr 1fr}
+	.standings { grid-template-columns: 1.35fr 1fr}
 }
 @media (max-width: 991px) {
-	.navbar .wrap {min-height: 68px}
+	:root, [data-bs-theme=dark] {--control: 44px}
+	.navbar .wrap {min-height: 60px}
 	.navbar-collapse {padding-bottom: 20px}
 	.nav-link {min-height: 48px}
 	.nav-link::after {left: 0; right: auto; width: 42px}
@@ -246,32 +302,41 @@ label:not(.search) :is(.form-control,.form-select) {margin-top: 7px; font-weight
 	.championship h1 {font-size: 2.5rem}
 	.season-line {align-items: start; flex-direction: column; gap: 2px; margin-top: 16px}
 	.car {width: 49%}
-	.standings {grid-template-columns: minmax(0,1fr); gap: 18px}
+	.standings {grid-template-columns: minmax(0,1fr); gap: 16px}
 	.standings > div {display: contents}
 	.drivers {order: 1}
 	.points {order: 2}
 	.constructors {order: 3}
 	.pit {order: 4}
 	.standings .panel {margin: 0}
-	.split {grid-template-columns: minmax(0,1fr); gap: 0}
+	.split,.workbench {grid-template-columns: minmax(0,1fr); gap: 0}
+	.workbench > form {position: static; order: -1}
 	.search .filter,.season .form-select {font-size: 1rem}
 }
 @media (max-width: 740px) {
 	.wrap {width: calc(100% - 32px)}
 	.navbar-brand {font-size: 1.75rem}
 	.navbar-brand svg {width: 38px}
-	.page-head .wrap {padding: 24px 0}
-	h1 {font-size: 2rem}
-	h2 {font-size: 1.25rem}
-	.championship {margin-bottom: 18px; background: radial-gradient(ellipse 87% 52% at 76% 80%,#8b1729,transparent 100%),#191a23}
+	.page-head .wrap {padding: 16px 0 12px}
+	h1 {font-size: 1.875rem}
+	h2 {font-size: 1.125rem}
+	.championship {margin-bottom: 16px; background: radial-gradient(ellipse 87% 52% at 76% 80%,#8b1729,transparent 100%),#191a23}
 	.championship .wrap {padding: 24px 0 12px; display: block}
 	.championship h1 {font-size: 2.375rem}
 	.car {position: static; display: block; width: 100%; max-width: 470px; margin: 0 auto}
 	.season-line {flex-direction: row; align-items: center; gap: 0 14px}
 	.season-line a {font-size: .8125rem}
-	.panel {padding: 16px; margin-bottom: 16px}
-	.tools {margin-bottom: 12px}
-	.search {width: 100%}
+	.panel {padding: 16px; margin-bottom: 12px}
+	.search,.tools .actions,.record-nav form {width: 100%}
+	.record-nav {gap: 8px; border: 0}
+	.record-nav form {order: -1; padding: 0}
+	.record-nav .tabs {flex-wrap: nowrap; overflow-x: auto; width: 100%; border-bottom: 1px solid var(--line)}
+	.tabs a {flex: none}
+	.steps .wide {display: none}
+	.tabs.steps a {gap: 4px; padding-inline: 6px; font-size: .8125rem}
+	.tabs.steps .rank {font-size: 1rem}
+	.tasks .actions {width: 100%}
+	.tasks .actions .btn {flex: 1}
 	.tabs,.switches {gap: 1px}
 	.tabs a,.switches button {font-size: .875rem; padding-inline: 8px}
 	.grid {padding-bottom: 6px}
@@ -290,7 +355,9 @@ label:not(.search) :is(.form-control,.form-select) {margin-top: 7px; font-weight
 	.metric {font-size: 2rem}
 	.pager {justify-content: space-between; gap: 4px; font-size: .8125rem}
 	.pager .btn {padding: 8px; font-size: .875rem}
-	.fields {grid-template-columns: 1fr; gap: 16px}
+	.fields {grid-template-columns: 1fr; gap: 12px}
+	.workbench .fields {gap: 12px}
+	.facts:not(.rows) {grid-template-columns: 1fr 1fr; gap: 14px}
 	.values dl {display: block}
 	.values dd {text-align: left; margin-bottom: 10px}
 }
@@ -301,6 +368,9 @@ label:not(.search) :is(.form-control,.form-select) {margin-top: 7px; font-weight
 	.drivers [aria-sort] .sort {color: var(--focus); text-decoration: underline}
 	.drivers .c-driver_name {min-width: 5rem}
 	.drivers .competitor {font-size: .875rem}
+}
+@media (pointer: coarse) {
+	:root, [data-bs-theme=dark] {--control: 44px; --row: 46px}
 }
 @media (prefers-reduced-motion: reduce) {
 	*,*::before,*::after {transition: none !important; animation: none !important; scroll-behavior: auto !important}
@@ -313,11 +383,11 @@ label:not(.search) :is(.form-control,.form-select) {margin-top: 7px; font-weight
 	.grid:not(.drivers) th {border: none; width: auto; font-size: .75rem}
 	.grid:not(.drivers) .sort {padding: 0 6px}
 	.grid:not(.drivers) th:not(:has(button)) {position: absolute; clip-path: inset(100%); padding: 0}
-	.grid:not(.drivers) tbody tr {display: grid; padding: 12px 0; gap: 6px; border-bottom: 1px solid var(--line)}
+	.grid:not(.drivers) tbody tr {display: grid; padding: 8px 0; gap: 4px; border-bottom: 1px solid var(--line)}
 	.grid:not(.drivers) tbody tr:last-child {border: none}
 	.grid:not(.drivers) td {
 		display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
-		min-width: 0; max-width: 100%; width: auto; padding: 0; border: 0;
+		min-width: 0; max-width: 100%; width: auto; height: auto; padding: 0; border: 0;
 		text-align: right; white-space: normal; overflow-wrap: anywhere;
 	}
 	.grid:not(.drivers) td[data-label]::before {content: attr(data-label); color: var(--muted); font-size: .8125rem; flex-shrink: 0}
@@ -336,5 +406,5 @@ label:not(.search) :is(.form-control,.form-select) {margin-top: 7px; font-weight
 	.grid.race td:not(.c-round_no)[data-label]::before {display: none}
 	.grid.race td:is(.c-track_name,.c-race_date) {text-align: left}
 	.grid.race tbody tr {gap: 0 8px}
-	.tabs a,.switches button {padding-inline: 7px}
+	.tabs:not(.steps) a,.switches button {padding-inline: 7px}
 }

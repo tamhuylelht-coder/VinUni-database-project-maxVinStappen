@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% from '_ui.html' import grid,admin_nav with context %}
+{% block title %}Search{% endblock %}
+{% block section %}{% if text %}{{ rows|length }} records match “{{ text }}”{% else %}Enter a name, license number, year or username.{% endif %}{% endblock %}
+{% block content %}
+{{ admin_nav() }}
+{% if rows %}{{ grid('Matches',[('name','Name'),('type','Type'),('detail','Detail')],rows) }}
+{% elif text %}<p class="panel">Nothing found. Check the spelling or search for a part of the name.</p>{% endif %}
+{% endblock %}

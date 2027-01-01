@@ -11,7 +11,7 @@ from ..routes.common import show
 
 bp = Blueprint('auth', __name__)
 
-HOME = {'admin': '/admin/drivers', 'manager': '/manager', 'steward': '/calendar'}
+HOME = {'admin': '/admin', 'manager': '/manager', 'steward': '/steward'}
 # bcrypt reads at most 72 bytes
 MIN_PASSWORD, MAX_PASSWORD = 8, 72
 # Checked when the username is unknown, so both failures take equally long

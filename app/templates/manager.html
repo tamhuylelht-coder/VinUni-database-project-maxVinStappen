@@ -14,5 +14,5 @@
 </div>
 {{ grid('Expenses',[('expense_date','Date'),('category','Category'),('description','Description'),('amount','Amount')],expenses) }}
 {{ grid('Contracts (all seasons)',[('driver_name','Driver'),('role','Role'),('start_date','From'),('end_date','Until'),('salary','Salary')],contracts) }}
-{{ grid('Laps and pit stops',[('race_id','Race'),('driver_name','Driver'),('lap_no','Lap'),('lap_time_ms','Lap (ms)'),('pit_duration_ms','Pit stop (ms)')],laps) }}
+{{ grid('Laps and pit stops',[('round_no','Round'),('track_name','Circuit'),('driver_name','Driver'),('lap_no','Lap'),('lap_time_ms','Lap time'),('pit_duration_ms','Pit stop')],laps) }}
 {% endblock %}

@@ -22,6 +22,13 @@ FROM penalty p
 JOIN driver d ON d.driver_id = p.driver_id
 JOIN race r ON r.race_id = p.race_id AND r.status = 'finalized';
 
+-- Drivers under contract on race day, without their salaries
+CREATE OR REPLACE VIEW v_race_entries AS
+SELECT r.race_id, c.driver_id, c.team_id, c.role
+FROM race r
+JOIN contract c ON r.race_date BETWEEN c.start_date
+     AND COALESCE(c.end_date, '9999-12-31');
+
 DROP USER IF EXISTS rlms_auth, rlms_public, rlms_steward, rlms_manager, rlms_admin;
 CREATE USER rlms_auth    IDENTIFIED BY '$RLMS_AUTH_PASSWORD';
 CREATE USER rlms_public  IDENTIFIED BY '$RLMS_PUBLIC_PASSWORD';
@@ -48,9 +55,11 @@ GRANT SELECT ON v_avg_pit_stop_by_team  TO rlms_public, rlms_steward, rlms_manag
 GRANT SELECT ON v_final_penalties       TO rlms_public, rlms_steward, rlms_manager;
 
 -- Steward: enters results; penalties and finalization only through procedures
-GRANT SELECT ON penalty           TO rlms_steward;
-GRANT SELECT ON driver_ban        TO rlms_steward;
-GRANT SELECT ON v_cost_cap_status TO rlms_steward;
+GRANT SELECT ON penalty                TO rlms_steward;
+GRANT SELECT ON driver_ban             TO rlms_steward;
+GRANT SELECT ON v_cost_cap_status      TO rlms_steward;
+GRANT SELECT ON v_driver_active_points TO rlms_steward;
+GRANT SELECT ON v_race_entries         TO rlms_steward;
 -- final_pos is left out: only sp_finalize_race may set it
 GRANT INSERT (race_id, driver_id, team_id, status, grid_pos, laps_completed,
               total_time_ms, quali_time_ms, quali_pos),

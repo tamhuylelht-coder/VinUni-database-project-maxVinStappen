@@ -28,10 +28,11 @@ def overview():
 			FROM contract c JOIN driver d USING (driver_id)
 			WHERE team_id = %s ORDER BY start_date""", team),
 		laps=sql("""
-			SELECT l.*, d.name AS driver_name
+			SELECT l.*, d.name AS driver_name, r.round_no, t.name AS track_name
 			FROM race_result rr
 			JOIN race r USING (race_id)
 			JOIN lap l USING (race_id, driver_id)
 			JOIN driver d USING (driver_id)
+			JOIN track t USING (track_id)
 			WHERE rr.team_id = %s AND r.season_id = %s
-			ORDER BY l.race_id, l.driver_id, l.lap_no""", team, season))
+			ORDER BY r.round_no, l.driver_id, l.lap_no""", team, season))

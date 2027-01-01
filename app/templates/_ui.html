@@ -12,7 +12,9 @@
 	'menu':'M3 5h18M3 12h18M3 19h18',
 	'sort':'M8 9l4-4 4 4M8 15l4 4 4-4',
 	'down':'M6 9l6 6 6-6',
-	'plus':'M5 12h14M12 5v14'
+	'plus':'M5 12h14M12 5v14',
+	'check':'M5 13l4 4L19 7',
+	'alert':'M12 4v10M12 19v.01'
 } %}
 <svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{ paths[name] }}"/></svg>
 {%- endmacro %}
@@ -29,41 +31,57 @@
 {% else %}<span>No seasons available</span>{% endif %}
 {% endmacro %}
 
-{# Searchable race timing and record tables #}
-{% macro grid(label,columns,rows,mode='') %}
+{# Old and new value of each changed field #}
+{% macro changes(row) %}
+{% if not row.changes %}No recorded field changed
+{% elif row.action=='UPDATE' %}<dl class="changes">{% for field,old,new in row.changes %}<div><dt>{{ field }}</dt><dd>{{ old if old is not none else '—' }} <span class="visually-hidden">changed to</span>{{ icon('arrow') }} {{ new if new is not none else '—' }}</dd></div>{% endfor %}</dl>
+{% else %}<details><summary>{{ row.changes|length }} fields<span class="visually-hidden"> of {{ row.record }}</span></summary><dl class="changes">{% for field,old,new in row.changes %}<div><dt>{{ field }}</dt><dd>{{ new if row.action=='INSERT' else old }}</dd></div>{% endfor %}</dl></details>{% endif %}
+{% endmacro %}
+
+{# Searchable race timing and record tables. edit names the record type of an Edit link. #}
+{% macro grid(label,columns,rows,mode='',edit='',back='',add=none,steward=false) %}
+{% set times = ['adjusted_time_ms','total_time_ms','lap_time_ms','pit_duration_ms','quali_time_ms'] %}
 {% set ranked = mode in ['drivers','constructors'] %}
 <section class="panel grid {{ mode }}">
 	<div class="tools">
 		<h2>{{ label }}</h2>
-		{% if rows %}
+		<div class="actions">
+		{% if add %}<a class="btn btn-outline-dark" href="{{ add[1] }}">{{ icon('plus') }} {{ add[0] }}</a>{% endif %}
+		{% if rows|length>=10 or ranked and rows %}
 		<label class="search">{{ icon('search') }}
 			<input type="search" class="form-control filter" placeholder="Search {{ label|lower }}" aria-label="Search {{ label }}">
 		</label>
 		{% endif %}
+		</div>
 	</div>
 	{% if mode=='race' and rows %}
 	<div class="switches" role="group" aria-label="Race status" hidden>
 		{% for state in ['all','scheduled','completed','finalized'] %}<button type="button" data-state="{{ state }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ state|title }}</button>{% endfor %}
 	</div>
 	{% endif %}
+	{% if rows %}
 	<div class="table-responsive" tabindex="0" role="region" aria-label="{{ label }} table">
 	<table class="table align-middle" aria-label="{{ label }}" role="table">
 		<thead><tr>{% for key,caption in columns %}
 			<th scope="col" class="c-{{ key }}"><button type="button" class="sort">{{ caption }}{{ icon('sort') }}{{ icon('down') }}</button></th>
 		{% endfor %}
-		{% if mode in ['race','admin'] %}<th scope="col">Actions</th>{% endif %}</tr></thead>
+		{% if mode=='race' or edit %}<th scope="col" class="c-go">Action</th>{% endif %}</tr></thead>
 		<tbody>
 		{% for row in rows %}
 		<tr {% if row.team_id %}data-team="{{ row.team_id }}"{% endif %} {% if mode=='race' %}data-status="{{ row.status }}"{% endif %}>
 			{% for key,caption in columns %}
 			{% set value=row[key] %}
+			{% set href=(row.links or {})[key] %}
 			<td class="c-{{ key }}" data-label="{{ caption }}">
 				{%- if value is undefined or value is none %}—
-				{% elif key in ['status','breach','action'] %}<span class="tag {{ value }}">{{ value|upper if value in ['dnf','dns','dsq'] else value|replace('_',' ')|title }}</span>
+				{% elif href %}<a href="{{ href }}">{{ value }}</a>
+				{% elif key in times %}<span data-amount="{{ value }}">{{ value|race_time }}</span>
+				{% elif key in ['status','breach','action','state'] %}<span class="tag {{ value }}">{{ value|upper if value in ['dnf','dns','dsq'] else value|replace('_',' ')|title }}</span>
 				{% elif key=='is_dsq' %}{{ 'Yes' if value else 'No' }}
-				{% elif key in ['old_values','new_values'] %}<details><summary>View<span class="visually-hidden"> {{ caption }} for {{ row.table_name }} {{ row.row_pk }}</span></summary><pre>{{ value }}</pre></details>
+				{% elif key=='changes' %}{{ changes(row) }}
+				{% elif key=='active_points' %}<span data-amount="{{ value }}">{{ value }} of 12</span>
 				{% elif key in ['salary','amount','spent','cost_cap_amount'] %}<span data-amount="{{ value }}">{{ '{:,.2f}'.format(value|float) }}</span>
-				{% elif key=='category' %}{{ value|replace('_',' ')|title }}
+				{% elif key in ['category','role','table_name'] %}{{ value|replace('_',' ')|title }}
 				{% elif key=='standing' %}<b class="rank">{{ value }}</b>
 				{% elif ranked and key in ['driver_name','team_name'] %}
 					<span class="competitor">{% if row.team_id %}<i class="team-mark team-{{ row.team_id % 10 }}"></i>{% endif %}
@@ -73,16 +91,15 @@
 				{% else %}{{ value }}{% endif -%}
 			</td>
 			{% endfor %}
-			{% if mode=='race' %}<td><a class="open" href="/races/{{ row.race_id }}">Open race {{ icon('arrow') }}</a></td>
-			{% elif mode=='admin' %}<td><div class="actions">
-				<a href="{{ request.path }}/{{ row.id }}/edit">Edit</a>
-				<form action="{{ request.path }}/{{ row.id }}/delete" method="post" data-confirm="Delete {{ request.path.split('/')[2][:-1] }} #{{ row.id }} ({{ row[columns[1][0]] }})? This cannot be undone.">{{ csrf() }}<button class="link-danger">Delete</button></form>
-			</div></td>{% endif %}
+			{% if mode=='race' %}{% set next={'scheduled':('/steward/races/%s/results','Enter results'),'completed':('/races/%s','Review')}.get(row.status) if steward %}
+			<td class="c-go"><a class="open" href="{{ (next[0] if next else '/races/%s')|format(row.race_id) }}">{{ next[1] if next else 'Open race' }}<span class="visually-hidden"> {{ row.track_name }}</span> {{ icon('arrow') }}</a></td>
+			{% elif edit %}<td class="c-go">{% if row.status!='finalized' %}<a href="/admin/{{ edit }}/{{ row.id }}/edit{% if back %}?back={{ back }}{% endif %}">Edit<span class="visually-hidden"> {{ row[columns[0][0]] }}</span></a>{% else %}Locked{% endif %}</td>{% endif %}
 		</tr>
 		{% endfor %}
 		</tbody>
 	</table>
 	</div>
+	{% endif %}
 	<p class="empty" {% if rows %}hidden{% endif %}>{{ 'No matches. Change the search or filter.' if rows else 'No finalized results for this season.' if ranked else 'No records yet.' }}</p>
 	<div class="pager" hidden><button type="button" class="btn btn-outline-dark">Previous</button><span></span><button type="button" class="btn btn-outline-dark">Next</button></div>
 	<span class="visually-hidden" role="status"></span>
@@ -106,17 +123,48 @@
 </section>
 {% endmacro %}
 
-{% macro drivers_list(drivers) %}
-<label>Driver<select name="driver_id" class="form-select" required>
-<option value="">Choose a driver</option>
-{% for driver in drivers %}<option value="{{ driver.driver_id }}">{{ driver.name }}</option>{% endfor %}
-</select></label>
-{% endmacro %}
-
-{% macro race_links(race) %}
-<nav class="tabs" aria-label="Race workspace">
-{% for href,label in [('/races/%s'|format(race.race_id),'Classification'),('/steward/races/%s/results'|format(race.race_id),'Results'),('/steward/races/%s/penalties'|format(race.race_id),'Penalties')] %}
-<a href="{{ href }}" {% if request.path==href %}aria-current="page"{% endif %}>{{ label }}</a>
+{# Steps of one race, with progress. Shared by the three steward pages. #}
+{% macro race_links(race,steps) %}
+{% set base='/steward/races/%s/'|format(race.race_id) %}
+<nav class="tabs steps" aria-label="Race workspace">
+{% for href,label,state in [
+	(base~'results','Results','%s of %s'|format(steps.recorded,steps.expected)),
+	(base~'penalties','Penalties',steps.penalties),
+	('/races/%s'|format(race.race_id),'Final classification' if race.status=='finalized' else 'Review and finalize','')] %}
+<a href="{{ href }}" {% if request.path==href %}aria-current="page"{% endif %}><b class="rank">{{ loop.index }}</b> {% if label=='Review and finalize' %}Review<span class="wide"> and finalize</span>{% else %}{{ label }}{% endif %}{% if state!='' %} <small>{{ state }}</small>{% endif %}</a>
 {% endfor %}
 </nav>
+{% endmacro %}
+
+{# One driver in a selectable list #}
+{% macro entry(row,chosen,href,note,tag='') %}
+<li><a href="{{ href }}" {% if chosen %}aria-current="true"{% endif %}>
+	<span class="competitor">{% if row.position is defined %}<b class="rank">{{ row.position or '—' }}</b>{% endif %}<i class="team-mark team-{{ row.team_id % 10 }}"></i><span>{{ row.driver_name }}<small>{{ row.team_name }}</small></span></span>
+	<span class="entry-note">{% if note %}<span>{{ note }}</span>{% endif %}{% if tag %}<span class="tag {{ tag }}">{{ tag|upper if tag in ['dnf','dns','dsq'] else tag|title }}</span>{% endif %}</span>
+</a></li>
+{% endmacro %}
+
+{# Record types and search, on every administration page #}
+{% macro admin_nav(entity='') %}
+<div class="record-nav">
+	<nav class="tabs" aria-label="Record types">
+		{% for name in ['drivers','teams','contracts','expenses','races','seasons','tracks','users'] %}
+		<a href="/admin/{{ name }}" {% if entity==name %}aria-current="{{ 'page' if request.path=='/admin/'~name else 'true' }}"{% endif %}>{{ name|title }}</a>
+		{% endfor %}
+	</nav>
+	<form action="/admin/search" role="search"><label class="search">{{ icon('search') }}
+		<input type="search" name="q" class="form-control filter" value="{{ request.args.get('q','') }}" placeholder="Find any record" aria-label="Find a driver, team, track, season or user" required>
+	</label></form>
+</div>
+{% endmacro %}
+
+{# Delete one record, or say what still uses it #}
+{% macro delete_box(entity,id,name,used,back='') %}
+<section class="panel lock"><div><h2>Delete</h2>
+{% if used %}<p>{{ name }} cannot be deleted while other records use it: {{ used }}.</p></div>
+{% else %}<p>Nothing else uses this record.</p></div>
+<form action="/admin/{{ entity }}/{{ id }}/delete" method="post" data-confirm="Delete {{ name }}? This cannot be undone.">{{ csrf() }}
+	{% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
+	<button class="btn btn-danger">Delete {{ entity[:-1] }}</button></form>{% endif %}
+</section>
 {% endmacro %}

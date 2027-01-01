@@ -5,7 +5,7 @@ const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' })
 for (const panel of document.querySelectorAll('.grid')) {
 	const body = panel.querySelector('tbody');
 	const filter = panel.querySelector('.filter');
-	if (!filter) continue;
+	if (!body) continue;
 	const rows = Array.from(body.rows, row => ({
 		row, text: row.textContent.toLocaleLowerCase().replace(/\s+/g, ' '),
 		values: Array.from(row.cells, cell => cell.querySelector('[data-amount]')?.dataset.amount ?? cell.textContent.trim())
@@ -16,7 +16,7 @@ for (const panel of document.querySelectorAll('.grid')) {
 	const size = 25;
 	let offset = 0;
 	function display(start = 0) {
-		const term = filter.value.toLocaleLowerCase().trim();
+		const term = (filter?.value ?? '').toLocaleLowerCase().trim();
 		const state = switches?.querySelector('[aria-pressed=true]').dataset.state;
 		const hits = rows.filter(({row, text}) => text.includes(term) &&
 			(!state || state === 'all' || row.dataset.status === state));
@@ -39,7 +39,7 @@ for (const panel of document.querySelectorAll('.grid')) {
 	}
 	prev.addEventListener('click', () => move(offset - size));
 	next.addEventListener('click', () => move(offset + size));
-	filter.addEventListener('input', () => display());
+	filter?.addEventListener('input', () => display());
 	if (switches) {
 		switches.hidden = false;
 		for (const button of switches.children) {
@@ -68,6 +68,12 @@ for (const panel of document.querySelectorAll('.grid')) {
 	display();
 }
 
+// Phones scroll the record types. Show the current one.
+for (const nav of document.querySelectorAll('.record-nav .tabs')) {
+	const here = nav.querySelector('[aria-current]');
+	if (here) nav.scrollLeft = here.offsetLeft - nav.offsetLeft - 32;
+}
+
 // Guard irreversible actions and prevent duplicate submissions without dropping submitter values.
 for (const form of document.forms) {
 	form.addEventListener('submit', event => {
@@ -82,25 +88,47 @@ window.addEventListener('pageshow', () => {
 	for (const form of document.forms) form.removeAttribute('aria-busy');
 });
 
-// Preserve all qualifying and timing values when correcting an existing result.
-const result = document.querySelector('#result-entry');
+// Choosing a driver loads the saved values of that driver.
+for (const select of document.querySelectorAll('[data-reload]')) {
+	select.addEventListener('change', () => {
+		location.href = select.value ? '?driver_id=' + select.value + '#entry' : location.pathname;
+	});
+}
+
+// Only finished drivers need laps and a race time.
+const result = document.querySelector('form[data-result]');
 if (result) {
-	const saved = JSON.parse(document.querySelector('#saved-results').textContent);
 	const fields = result.elements;
+	const laps = fields.laps_completed.value;
 	const checkFinish = () => {
-		fields.total_time_ms.required = fields.laps_completed.required = fields.status.value === 'finished';
+		const finished = fields.status.value === 'finished';
+		fields.total_time_ms.required = fields.laps_completed.required = finished;
+		if (fields.status.value === 'dns') fields.laps_completed.value = 0;
+		else if (finished && fields.laps_completed.value === '0') fields.laps_completed.value = laps;
 	};
 	fields.status.addEventListener('change', checkFinish);
-	fields.driver_id.addEventListener('change', () => {
-		const entry = saved.find(row => String(row.driver_id) === fields.driver_id.value);
-		for (const key of ['team_id','grid_pos','total_time_ms','laps_completed','quali_time_ms','quali_pos','status']) {
-			fields[key].value = entry?.[key] ?? (key === 'status' ? 'finished' : '');
-		}
-		result.querySelector('[role=status]').textContent = entry ?
-			'Editing ' + entry.driver_name + '’s existing result. Saving replaces it.' : 'Enter a new result.';
-		checkFinish();
-	});
 	checkFinish();
+}
+
+// Say what a penalty leads to, and confirm a ban or a disqualification.
+const penalty = document.querySelector('form[data-penalty][data-points]');
+if (penalty) {
+	const {name, points, banned} = penalty.dataset;
+	const note = penalty.querySelector('#consequence');
+	const before = note.textContent;
+	const fields = penalty.elements;
+	const check = () => {
+		const total = Number(points) + Number(fields.penalty_points.value);
+		const ban = total >= 12 && !banned;
+		note.textContent = ban ? points + ' active + ' + fields.penalty_points.value + ' new = ' + total +
+			' points. ' + name + ' will be banned from the next race.' : before;
+		note.classList.toggle('warn', ban);
+		const effects = [ban && 'ban ' + name + ' from the next race', fields.is_dsq.checked && 'disqualify ' + name + ' from this race'].filter(Boolean);
+		if (effects.length) penalty.dataset.confirm = 'This will ' + effects.join(' and ') + '. A penalty cannot be removed here. Continue?';
+		else delete penalty.dataset.confirm;
+	};
+	penalty.addEventListener('input', check);
+	check();
 }
 
 // Only managers belong to a team.

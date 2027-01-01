@@ -8,6 +8,7 @@ from mysql.connector import Error as MySQLError
 
 from . import auth, db
 from .routes import admin, dashboards, manager, public, steward
+from .routes.common import GENERIC_ERROR, explain, race_time
 
 
 def create_app():
@@ -23,6 +24,7 @@ def create_app():
 		PERMANENT_SESSION_LIFETIME=timedelta(minutes=30),
 	)
 	CSRFProtect(app)
+	app.add_template_filter(race_time)
 
 	# User and database connection of each request
 	app.before_request(auth.load_user)
@@ -32,18 +34,16 @@ def create_app():
 		app.register_blueprint(module.bp)
 	app.cli.add_command(auth.create_user)
 
-	# League rules raise SQLSTATE 45000 and their message is shown.
-	# Any other database error is logged and hidden from the user.
+	# League rules and common constraint errors are explained to the user.
+	# Any other database error is logged and hidden.
 	@app.errorhandler(MySQLError)
 	def database_error(error):
 		if request.method != 'POST':
 			raise error
-		if error.sqlstate == '45000':
-			flash(error.msg, 'error')
-		else:
+		if not explain(error):
 			app.logger.error('Database error on %s: %s', request.path, error)
-			flash('The database rejected this change.', 'error')
-		target = request.path.rsplit('/', 2)[0] if request.path.endswith('/delete') else request.path
+		flash(explain(error) or GENERIC_ERROR, 'error')
+		target = request.path.rsplit('/', 1)[0] if request.path.endswith('/delete') else request.path
 		return redirect(target, 303)
 
 	return app

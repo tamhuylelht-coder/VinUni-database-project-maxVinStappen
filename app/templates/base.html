@@ -29,12 +29,12 @@
 	<div class="collapse navbar-collapse" id="nav">
 		<div class="navbar-nav me-auto">
 		{% set links=[('/standings','Standings'),('/calendar','Race calendar')] %}
-		{% if role=='steward' %}{% set links=links+[('/steward/cost-cap','Cost cap')] %}
+		{% if role=='steward' %}{% set links=[('/steward','Race control')]+links+[('/steward/cost-cap','Cost cap')] %}
 		{% elif role=='manager' %}{% set links=links+[('/manager','My team')] %}
-		{% elif role=='admin' %}{% set links=links+[('/admin/drivers','Records'),('/admin/audit','Audit log')] %}{% endif %}
+		{% elif role=='admin' %}{% set links=[('/admin','Overview'),('/admin/drivers','Records')]+links+[('/admin/audit','Audit log')] %}{% endif %}
 		{% for href,label in links %}
-			{% set here = request.path == href or (href=='/calendar' and '/races/' in request.path) or (label=='Records' and request.path.startswith('/admin/') and request.path!='/admin/audit') %}
-			<a class="nav-link" href="{{ href }}{% if selected and not href.startswith('/admin/') %}?season_id={{ selected }}{% endif %}" {% if here %}aria-current="{{ 'page' if request.path==href else 'location' }}"{% endif %}>{{ label }}</a>
+			{% set here = request.path == href or (href==('/steward' if role=='steward' else '/calendar') and '/races/' in request.path and not request.path.startswith('/admin/')) or (label=='Records' and request.path.startswith('/admin/') and request.path!='/admin/audit') %}
+			<a class="nav-link" href="{{ href }}{% if selected and not href.startswith('/admin') and href!='/steward' %}?season_id={{ selected }}{% endif %}" {% if here %}aria-current="{{ 'page' if request.path==href else 'location' }}"{% endif %}>{{ label }}</a>
 		{% endfor %}
 		</div>
 		{% if current_user and current_user.username %}
@@ -60,7 +60,7 @@
 			{% endif %}
 		</div>
 		{% if championship %}
-		<img class="car" src="{{ url_for('static',filename='w15.svg') }}" width="1134" height="326" alt="">
+		<img class="car" src="{{ url_for('static',filename='car.svg') }}" width="1134" height="326" alt="">
 		{% else %}
 		<div class="actions">
 			{% if seasons %}{{ season_picker(seasons, selected) }}{% endif %}
