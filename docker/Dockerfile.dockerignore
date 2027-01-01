@@ -3,3 +3,5 @@
 !tests/nhan
 !requirements.txt
 **/__pycache__
+**/.env*
+.impeccable

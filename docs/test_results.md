@@ -8,7 +8,7 @@ Run on January 1, 2027, with MySQL 8.4.13 in Docker on Windows. The web tests us
 | --- | --- | --- |
 | League rules in SQL (T1 to T19) | `python -m pytest db/tests` | 30 passed |
 | Login, roles, isolation, CSRF, workspaces | `python -m pytest tests/tam` | 89 passed |
-| MySQL accounts | `docker compose exec web python tests/nhan/check_roles.py` | 29 passed |
+| MySQL accounts | `docker compose -f docker/docker-compose.yml exec web python tests/nhan/check_roles.py` | 29 passed |
 | Full workflow in a browser | `python tests/duc/check_web.py` | 10 groups passed |
 | Layout at six widths, 320 to 1440 px | `python tests/duc/check_responsive.py` | 22 page checks passed |
 | Live demo through the website | `python tests/khanh/check_web.py` | 24 passed |
@@ -93,9 +93,9 @@ Missing features or known limits, not failed tests.
 
 ## Evidence
 
-Screenshots of the test cases are described in [evidence/tam/README.md](evidence/tam/README.md). More are in [evidence/tam/](evidence/tam/) and [evidence/duc/](evidence/duc/).
+Screenshots of the test cases are described in [evidence/tam/README.md](evidence/tam/README.md). Screenshots of the current pages are in [evidence/tam/website/](evidence/tam/website/), and more are in [evidence/duc/](evidence/duc/).
 
-| File in `evidence/tam/` | Shows |
+| File in `evidence/tam/website/` | Shows |
 | --- | --- |
 | `01-race-control.png` | first page of a steward |
 | `02-entry-list.png` | result entry for the drivers under contract |

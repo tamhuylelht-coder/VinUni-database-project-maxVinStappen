@@ -17,7 +17,7 @@ def create_app():
 	# A fixed key keeps sessions valid after a restart and across workers
 	app.secret_key = os.environ.get('SECRET_KEY')
 	if not app.secret_key:
-		raise RuntimeError('SECRET_KEY is not set. Copy .env.example to .env and fill it in.')
+		raise RuntimeError('SECRET_KEY is not set. Copy docker/.env.example to docker/.env and fill it in.')
 	app.config.update(
 		SESSION_COOKIE_HTTPONLY=True,
 		SESSION_COOKIE_SAMESITE='Lax',

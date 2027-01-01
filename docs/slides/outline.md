@@ -26,4 +26,4 @@ Reset the demo data first, see `db/demo/README.md`.
 5. **Admin.** Search "Khoa". The driver page shows the penalty and the coming ban. Add a second contract: it is rejected and the form keeps its values. The overview shows who changed what.
 6. **Manager.** Show the budget of one team, then open `/admin/drivers`: error 403.
 
-If the demo fails, use the screenshots in `docs/evidence/tam/`.
+If the demo fails, use the screenshots in `docs/evidence/tam/website/`.

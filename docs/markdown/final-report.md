@@ -687,9 +687,9 @@ The log has limits:
 
 ### 5.6 Environment and Configuration Security
 
-Passwords and keys are never written in the code. They are read from a file named `.env`, which Git ignores. The repository contains only `.env.example`, which lists the variable names without values. The settings are protected in four ways:
+Passwords and keys are never written in the code. They are read from the file `docker/.env`, which Git ignores. The repository contains only `docker/.env.example`, which lists the variable names without values. The settings are protected in four ways:
 
-- **Separate passwords:** The MySQL root account and the five application accounts each have their own password. A command in `.env.example` fills the file with random values.
+- **Separate passwords:** The MySQL root account and the five application accounts each have their own password. A command in `docker/.env.example` fills the file with random values.
 - **Missing values:** Docker Compose stops with a message if a password or the secret key is missing. The script that creates the accounts also rejects passwords shorter than 12 characters.
 - **Root password:** Only the database container receives it. The web container receives the five application passwords and the secret key.
 - **Network:** The database port is not published, and the website accepts connections only from the computer that runs it.
@@ -704,7 +704,7 @@ RLMS protects its data in several layers, so that one mistake does not open ever
 - **Access:** Protected pages check the role, and each role also connects through its own MySQL account with limited rights.
 - **Input:** Values reach MySQL only through prepared statements.
 - **Accountability:** Triggers record changes to results, penalties, contracts, expenses and users, and no application account can change or delete the log.
-- **Secrets:** Passwords and keys are read from a `.env` file that is not committed, and the database port is not published.
+- **Secrets:** Passwords and keys are read from a `docker/.env` file that is not committed, and the database port is not published.
 
 The main limits are that team managers are separated only by the application, that the steward account could set a race to finalized without the procedure, and that the website uses HTTP.
 
@@ -752,7 +752,7 @@ def overview():
 
 The team comes from the account of the user and never from the address or a form. Adding another team ID to the address therefore has no effect. Figure 6.2 shows the login page after a failed attempt.
 
-![Login page after a failed attempt](../evidence/tam/09-login-failed.png)
+![Login page after a failed attempt](../evidence/tam/website/09-login-failed.png)
 
 **Figure 6.2: Login Page After a Failed Attempt**
 
@@ -764,19 +764,19 @@ Each role starts on a page that shows its next task. Stewards and administrators
 
 **Steward.** Race control in Figure 6.3 lists the rounds that are not finalized, with the next action of each. It also shows active penalty points, coming bans and cost-cap breaches.
 
-![Race control](../evidence/tam/01-race-control.png)
+![Race control](../evidence/tam/website/01-race-control.png)
 
 **Figure 6.3: First Page of a Steward**
 
 **Administrator.** The overview lists gaps such as an incomplete line-up or a contract that ends soon, followed by the latest changes. Drivers, teams, seasons, tracks and races have their own pages. Figure 6.4 shows a driver with the current team, penalty points, contracts and results.
 
-![Record page of a driver](../evidence/tam/06-driver.png)
+![Record page of a driver](../evidence/tam/website/06-driver.png)
 
 **Figure 6.4: Record Page of a Driver**
 
 **Team manager.** The overview in Figure 6.5 shows the budget, expenses, contracts, laps and pit stops of one team.
 
-![Team overview](../evidence/tam/08-manager.png)
+![Team overview](../evidence/tam/website/08-manager.png)
 
 **Figure 6.5: Overview of a Team Manager**
 
@@ -786,7 +786,7 @@ Visitors and public users see the standings, the calendar and the race pages.
 
 The steward opens a round from race control. The entry list in Figure 6.6 contains the drivers with a contract on race day, read from `v_race_entries`. Choosing a driver fills in the team, and a banned driver cannot be chosen.
 
-![Entry list and result form](../evidence/tam/02-entry-list.png)
+![Entry list and result form](../evidence/tam/website/02-entry-list.png)
 
 **Figure 6.6: Entry List and Result Form**
 
@@ -805,7 +805,7 @@ When all results are saved, the steward marks the race as completed. Corrections
 
 The demo data contains a driver with 10 active penalty points. Two more points cause a ban, as Figure 6.7 shows before the penalty is saved.
 
-![Warning before a ban](../evidence/tam/03-ban-warning.png)
+![Warning before a ban](../evidence/tam/website/03-ban-warning.png)
 
 **Figure 6.7: Warning Before a Penalty That Causes a Ban**
 
@@ -868,14 +868,14 @@ The system starts with Docker Compose on a computer that has only Docker install
 
 The web service waits until the database is ready. The health check logs in as `rlms_public` and reads a table, so it succeeds only after every script has finished. The following steps rebuild the system:
 
-1. Copy `.env.example` to `.env` and fill in the values.
-2. Run `docker compose up --build`.
-3. Create the first administrator with `docker compose exec web flask create-user NAME admin`.
+1. Copy `docker/.env.example` to `docker/.env` and fill in the values.
+2. Run `docker compose -f docker/docker-compose.yml up --build`.
+3. Create the first administrator with `docker compose -f docker/docker-compose.yml exec web flask create-user NAME admin`.
 4. Open `http://localhost:5000/login`.
 
 The first start also loads the demonstration data. Its five accounts, such as `steward` and `manager_cobalt`, use the password that was given to the data generator, so the administrator created in step 3 needs a different name from `admin`.
 
-The command `docker compose down -v` deletes the database, and the next start builds it again from the scripts. The setup was tested on Windows with MySQL 8.4.13. All scripts ran without errors, and the 29 permission checks passed.
+The command `docker compose -f docker/docker-compose.yml down -v` deletes the database, and the next start builds it again from the scripts. The setup was tested on Windows with MySQL 8.4.13. All scripts ran without errors, and the 29 permission checks passed.
 
 ### 7.3 Limitations and Future Work
 

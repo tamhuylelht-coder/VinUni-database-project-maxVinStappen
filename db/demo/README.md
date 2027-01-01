@@ -18,7 +18,7 @@ docker exec -w /tmp/db rlms-db sh -c "mysql -uroot -pdevpass < demo/demo_reset.s
 With Docker Compose, where `db/` is already mounted:
 
 ```powershell
-docker compose exec -T -w /docker-entrypoint-initdb.d db sh -c 'MYSQL_PWD=$MYSQL_ROOT_PASSWORD mysql -uroot < demo/demo_reset.sql'
+docker compose -f docker/docker-compose.yml exec -T -w /docker-entrypoint-initdb.d db sh -c 'MYSQL_PWD=$MYSQL_ROOT_PASSWORD mysql -uroot < demo/demo_reset.sql'
 ```
 
 ## Demo
@@ -32,7 +32,7 @@ docker exec -it rlms-db mysql -uroot -pdevpass
 With Docker Compose running, open the database with:
 
 ```powershell
-docker compose exec db sh -c 'MYSQL_PWD=$MYSQL_ROOT_PASSWORD mysql -uroot'
+docker compose -f docker/docker-compose.yml exec db sh -c 'MYSQL_PWD=$MYSQL_ROOT_PASSWORD mysql -uroot'
 ```
 
 For the query plan:

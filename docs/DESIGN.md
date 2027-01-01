@@ -136,7 +136,7 @@ Do:
 - Do keep the chart values accessible through View data.
 - Do keep the 3px cyan outline visible inside scrolling tables.
 Components (15): Navigation and tabs, Buttons, Fields, Status tags, Timing panels, Constructor points, Primary action, Secondary action, Finalization, Search, Race workspace, Race status, Timing panel, Driver identification, Constructor score
-Full: .impeccable/design-full.md (read a section when you need its detail)
+Full: .impeccable/design-full.md (local file, not in Git; read a section when you need its detail)
 
 ## Workspaces and record pages
 

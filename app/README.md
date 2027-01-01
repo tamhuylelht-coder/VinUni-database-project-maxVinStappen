@@ -16,7 +16,7 @@ Flask application. Python 3.12, Flask 3, Gunicorn, port 5000. To start it, see t
 
 ## Features
 
-Stewards and administrators work with races, drivers and teams instead of database tables. The pain points behind each feature are in [PRODUCT.md](../PRODUCT.md).
+Stewards and administrators work with races, drivers and teams instead of database tables. The pain points behind each feature are in [PRODUCT.md](../docs/PRODUCT.md).
 
 **Steward**
 
@@ -40,4 +40,4 @@ Stewards and administrators work with races, drivers and teams instead of databa
 - A rejected form keeps its values and shows the reason.
 - Race times are written as `1:12:58.489`. Milliseconds are still accepted.
 
-Permission check of the MySQL accounts: `docker compose exec web python tests/nhan/check_roles.py`
+Permission check of the MySQL accounts: `docker compose -f docker/docker-compose.yml exec web python tests/nhan/check_roles.py`

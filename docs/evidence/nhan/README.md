@@ -48,16 +48,16 @@ GRANT EXECUTE ON PROCEDURE sp_finalize_race  TO rlms_steward;
 
 ## 5.6 Environment and configuration (Khanh)
 
-- All passwords and the secret key are in `.env`, which Git ignores.
-- `.env.example` lists the names without values.
+- All passwords and the secret key are in `docker/.env`, which Git ignores.
+- `docker/.env.example` lists the names without values.
 - Docker Compose stops with a message if a value is missing.
 - The web container never receives the MySQL root password.
 - The database port is not published, and the website is reachable only from the same computer.
 
-Code: `docker-compose.yml`. Output: `git check-ignore .env` prints `.env`.
+Code: `docker/docker-compose.yml`. Output: `git check-ignore docker/.env` prints `docker/.env`.
 
 ```yaml
-SECRET_KEY: ${SECRET_KEY:?copy .env.example to .env and fill it in}
+SECRET_KEY: ${SECRET_KEY:?copy docker/.env.example to docker/.env and fill it in}
 ```
 
 ## 6.1 Overview (Tam)
@@ -92,13 +92,13 @@ if g.user.get('role') not in roles:
 
 ## 7.2 Deployment (Khanh)
 
-- `docker compose up --build` starts both services.
+- `docker compose -f docker/docker-compose.yml up --build` starts both services.
 - MySQL runs `db/01` to `db/08` in order when its volume is empty.
 - The website waits until the database answers a query from `rlms_public`.
 - `flask create-user` creates the first administrator.
 - Tested on Windows with Docker and MySQL 8.4.13.
 
-Code: `docker-compose.yml`. Screenshot: `08-docker-start.png`.
+Code: `docker/docker-compose.yml`. Screenshot: `08-docker-start.png`.
 
 ```yaml
 depends_on:

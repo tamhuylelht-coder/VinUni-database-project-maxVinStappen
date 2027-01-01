@@ -1,4 +1,4 @@
-# Runs the demo through the website, then resets; needs docker compose up
+# Runs the demo through the website, then resets; needs the website running
 import http.cookiejar
 import os
 import re
@@ -25,7 +25,7 @@ def check(name, good, detail=''):
 
 
 def compose(command, *options):
-	p = subprocess.run(['docker', 'compose', 'exec', '-T', *options, 'db', 'sh', '-c', command],
+	p = subprocess.run(['docker', 'compose', '-f', 'docker/docker-compose.yml', 'exec', '-T', *options, 'db', 'sh', '-c', command],
 		cwd=ROOT, capture_output=True, text=True)
 	if p.returncode:
 		raise SystemExit(p.stderr)

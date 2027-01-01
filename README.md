@@ -6,7 +6,7 @@ COMP3030 Databases and Database Systems, Final Group Project, VinUniversity. Gro
 
 ![Championship standings page](docs/evidence/duc/standings-desktop.png)
 
-[Mobile view](docs/evidence/duc/standings-mobile.png) · [Role workflows and pain points](PRODUCT.md) · [Interface design](DESIGN.md)
+[Mobile view](docs/evidence/duc/standings-mobile.png) · [Role workflows and pain points](docs/PRODUCT.md) · [Interface design](docs/DESIGN.md)
 
 > All data is generated. It does not describe any real team or driver.
 
@@ -87,7 +87,13 @@ db/                  SQL scripts, run in number order (01 to 08)
   tests/             tests of the league rules
   generate_seed.py   writes the demo data, 06_seed.sql
 tests/               website and permission checks, one folder per member
+docker/              starts the whole system
+  docker-compose.yml database and website services
+  Dockerfile         website image
+  .env.example       settings to copy into docker/.env
 docs/
+  PRODUCT.md         roles, pain points and features
+  DESIGN.md          interface design
   markdown/          report sources
   report/            final report PDF and figures
   design-document/   submitted design document
@@ -96,8 +102,7 @@ docs/
   test_results.md    commands and latest results
 backups/             local database dumps, not in Git
 tools/               PDF builder
-docker-compose.yml   starts the whole system
-.env.example         settings to copy into .env
+requirements.txt     packages of the website
 ```
 
 ## Getting Started
@@ -111,7 +116,7 @@ docker-compose.yml   starts the whole system
    ```
 2. **Create the settings file** with random passwords.
    ```bash
-   python -c "import re,secrets;t=open('.env.example').read();open('.env','x').write(re.sub(r'(?m)=$',lambda m:'='+secrets.token_hex(24),t))"
+   python -c "import re,secrets;t=open('docker/.env.example').read();open('docker/.env','x').write(re.sub(r'(?m)=$',lambda m:'='+secrets.token_hex(24),t))"
    ```
 3. **Set the password of the demo accounts** (optional). The accounts in the repository use a password that is not published. To choose your own, run this before the first start.
 
@@ -128,7 +133,7 @@ docker-compose.yml   starts the whole system
    ```
 4. **Start the system.**
    ```bash
-   docker compose up --build
+   docker compose -f docker/docker-compose.yml up --build
    ```
 5. **Sign in** at <http://localhost:5000/login>.
 
@@ -142,21 +147,21 @@ docker-compose.yml   starts the whole system
 If you skipped step 3, create your own administrator in a second terminal. Use a name other than `admin`.
 
 ```bash
-docker compose exec web flask create-user yourname admin
+docker compose -f docker/docker-compose.yml exec web flask create-user yourname admin
 ```
 
 **Start again from an empty database.** This deletes all data in it.
 
 ```bash
-docker compose down -v
-docker compose up --build
+docker compose -f docker/docker-compose.yml down -v
+docker compose -f docker/docker-compose.yml up --build
 ```
 
 **Restore the demo data** without rebuilding: see [db/demo/](db/demo/README.md).
 
 ## Configuration
 
-All settings are read from `.env`. Docker Compose stops with a message if a required value is missing.
+All settings are read from `docker/.env`. Docker Compose stops with a message if a required value is missing.
 
 | Variable | Purpose |
 |---|---|
@@ -166,7 +171,7 @@ All settings are read from `.env`. Docker Compose stops with a message if a requ
 | `RLMS_PUBLIC_PASSWORD`, `RLMS_STEWARD_PASSWORD`, `RLMS_MANAGER_PASSWORD`, `RLMS_ADMIN_PASSWORD` | one account for each role |
 | `WEB_PORT` | port of the website, 5000 by default |
 
-Account passwords need at least 12 letters, digits, `-` or `_`. MySQL reads the settings only when it creates the database, so after a password change run `docker compose down -v` first.
+Account passwords need at least 12 letters, digits, `-` or `_`. MySQL reads the settings only when it creates the database, so after a password change run `docker compose -f docker/docker-compose.yml down -v` first.
 
 The database port is not published to the computer, and no external API is used.
 
@@ -182,7 +187,7 @@ The database port is not published to the computer, and no external API is used.
 
 **Rules for contributors**
 
-- Never commit `.env`, passwords or keys.
+- Never commit `docker/.env`, passwords or keys.
 - Send values to MySQL as parameters. Never build SQL from user input.
 - Give a new page a role check, and give its MySQL account only the rights it needs.
 - Keep the CSRF token in every form, and do not use `|safe` on data from the database.

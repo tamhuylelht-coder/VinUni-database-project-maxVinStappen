@@ -236,5 +236,6 @@ guide/
 # Markdown notes in the root folder stay local
 /*.md
 !/README.md
-!/PRODUCT.md
-!/DESIGN.md
+
+# Design tool files
+.impeccable/

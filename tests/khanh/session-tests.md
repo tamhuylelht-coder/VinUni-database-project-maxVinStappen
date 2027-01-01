@@ -6,7 +6,7 @@ All tests run while finishing the test branch, redesigning the steward and admin
 | --- | --- | --- | --- |
 | [League rules](#league-rules) | `python -m pytest db/tests` | 30 passed | own temporary server |
 | [Web tests](#web-tests) | `python -m pytest tests/tam` | 89 passed | no |
-| [MySQL accounts](#mysql-accounts) | `docker compose exec web python tests/nhan/check_roles.py` | 29 passed | no |
+| [MySQL accounts](#mysql-accounts) | `docker compose -f docker/docker-compose.yml exec web python tests/nhan/check_roles.py` | 29 passed | no |
 | [Browser workflow](#browser-workflow) | `python tests/duc/check_web.py` | 10 groups passed | own temporary server |
 | League rules, second check | `python tests/duc/check_sql.py` | 45 passed | own temporary server |
 | [Layout](#layout) | `python tests/duc/check_responsive.py` | 22 page checks passed | no |

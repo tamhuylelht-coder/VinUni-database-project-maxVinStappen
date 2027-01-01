@@ -1,5 +1,5 @@
 # Each MySQL account is refused what its role does not allow.
-# Run: docker compose exec web python tests/nhan/check_roles.py
+# Run: docker compose -f docker/docker-compose.yml exec web python tests/nhan/check_roles.py
 # Refused statements change nothing, so this is safe on demo data.
 from pathlib import Path
 import sys
