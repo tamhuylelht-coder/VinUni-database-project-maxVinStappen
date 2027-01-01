@@ -52,13 +52,16 @@ TABLES = {
     ("Role", "First Page", "Protected Pages"): ("l l X", ""),
     ("Test Suite", "Covers", "Passed"): ("l X c", ""),
     ("Service", "Image", "Task"): ("l l X", ""),
+    ("Test Function", "Purpose", "Expected", "Result"): ("5.4cm X 3.2cm c", "footnote"),
+    ("Test Function", "Purpose", "Passed"): ("6.4cm X c", "footnote"),
+    ("Script", "Purpose", "Result"): ("l X l", "footnote"),
 }
 # Appendix listings that start the right-hand column, and that start a new pair of columns.
 RIGHT_COLUMN = {"team", "race_result", "audit_log", "driver_ban", "lap_part",
                 "v_driver_standings", "v_driver_active_points", "v_avg_pit_stop_by_team"}
 NEW_ROW = {"v_constructor_standings"}
 # Sections that start a new page so that their tables and figures stay together.
-NEW_PAGE = {"A.4"}
+NEW_PAGE = {"A.4", "7.4"}
 
 
 def font(name, file, weight="normal", style="normal"):
@@ -125,6 +128,17 @@ h3 > span, h4 > span { display: inline-block; min-width: 2.6em; padding-right: .
 
 /* tables: booktabs rules, caption underneath */
 .table { break-inside: avoid; margin-top: 12pt; font-size: 10pt; line-height: 12pt; }
+pre { break-inside: avoid; background: #f1f5fa; border: .8pt solid #7fa6d6; border-radius: 3pt; padding: 7pt 9pt;
+      white-space: pre-wrap; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.sql pre { background: none; border: 0; padding: 0; }
+.appendix pre { font-size: 8pt; line-height: 9.4pt; break-inside: auto; box-decoration-break: clone;
+                -webkit-box-decoration-break: clone; }
+.appendix pre code { font-size: inherit; }
+.appendix h4 { break-after: avoid; }
+.appendix pre { widows: 6; orphans: 6; }
+.appendix .table:has(tbody tr:nth-child(15)) { break-inside: auto; }
+.appendix .table tr { break-inside: avoid; }
+.appendix h4 > span { min-width: 0; padding-right: 0; }
 .table.footnote { font-size: 9pt; line-height: 11pt; }
 .table table { width: 100%; border-collapse: collapse; border-top: .9pt solid #000;
                border-bottom: .9pt solid #000; }
